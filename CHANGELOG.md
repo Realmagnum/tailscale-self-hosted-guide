@@ -1,9 +1,19 @@
 # CHANGELOG
 
+## 2026-12-26 — единое переработанное руководство (v1 + v2 → `Headscale.md`)
+
+Обе предыдущие версии (`Headscale.md` и `Headscale-v2.md`) объединены в одно непротиворечивое руководство под **Headscale 0.29.9** и **Headplane 0.8.3**; устаревшие `Headscale-v2.md` и `Headscale.pdf` удалены из корня (доступны в истории Git).
+
+Ключевые исправления:
+- Устранено противоречие по топологии: хаб VPS (`hs.example.com`) вынесен строго за пределы tailnet, а внутренний DNS (`dns-01`) и сервисы работают внутри tailnet.
+- Закреплено правило трёх доменов (`hs.example.com`, `ts.example.com`, `intra.example.com`), исключающее петли split-DNS и утечку wildcard `*.ts`.
+- Дан цельный, готовый для `0.29.9` `config.yaml` (без копирования `config-example.yaml` с демо-IP `198.51.100.1`), с `trusted_proxies`, `override_local_dns: false` и встроенным DERP.
+- Исправлены команды и флаги: `docker compose run --rm headscale configtest` до первого запуска, `--advertise-tags` у клиента Tailscale, `--user <USER_ID>` для личных `preauthkeys`, `ip_forward=1` и `autogroup:internet` для `exit-node`, `--accept-routes=true` на Linux.
+- Политики переведены с legacy `acls` на актуальный синтаксис `grants`.
+- Обновлена конфигурация `Headplane 0.8.3` (убран удалённый `config_strict`, добавлены `base_path`, `base_url`, `cookie_secret`, `data_path`, отключён `docker.sock`).
+- Добавлены актуальные практики эксплуатации: отказ от встроенного Tailscale SSH (`TS-2026-009`, `TS-2026-014..017`), предупреждение о Docker vs UFW, канарейка data plane (`tailscale ping --tsmp`), предупреждение о breaking-изменениях `0.30.x`.
+
 ## 2026-12-25 — добавлена вторая, независимая версия
 
-* `Headscale-v2.md` — самостоятельное руководство «Self-hosted Tailscale-сеть на Headscale»: уровни зрелости L0 → L3, карта компонентов, DNS (MagicDNS, split, AdGuard), subnet-router/exit-node, embedded DERP, Troubleshooting, безопасность, чек-лист.
-* Первая версия (`Headscale.md`, `Headscale.pdf`) не изменялась.
-* Проверено на `headscale/headscale:0.29.9` в изолированном контейнере: `configtest`, `serve`, `/health`, `users create`, `preauthkeys create`, `policy check` (online), `nodes list`, `nodes list-routes`, `apikeys create`, старт embedded DERP/STUN.
-* Исправление по факту проверки: в минимальный `config.yaml` уровня L0 добавлен `derp.urls` (карта DERP Tailscale Inc.) — без неё 0.29.9 не стартует: `initial DERPMap is empty, Headscale requires at least one entry`. В L2 блок `derp.urls` заменяется на свой embedded DERP.
-* Уточнения: `headscale policy check` работает через gRPC к запущенному серверу (офлайн — с `--bypass-grpc-and-access-database-directly`); `headscale configtest` до первого старта создаёт ключ noise и БД; `/health` доступен без авторизации; Headscale и клиент Tailscale на одной ОС официально не поддерживаются (FAQ Headscale).
+- Добавлена `Headscale-v2.md` (уровни L0 → L3, карта системы, DNS, troubleshooting, безопасность).
+- Проверено на `headscale/headscale:0.29.9` в изолированном контейнере.
