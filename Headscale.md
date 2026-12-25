@@ -16,7 +16,8 @@
                     │                        ▼                       │
                     │         ┌─────────────────────────────┐        │
                     │         │   Хаб VPS (203.0.113.10)    │        │
-                    │         │   (вне tailnet!)            │        │
+                    │         │   вне tailnet ИЛИ all-in-one│        │
+                    │         │   (с --accept-dns=false)    │        │
                     │         │  Caddy / Traefik (TLS)      │        │
                     │         │   ├─ headscale :8080        │        │
                     │         │   │   └─ embedded DERP /derp│        │
@@ -48,7 +49,7 @@
 | **Reverse proxy** (`Caddy` / `Traefik`) | Терминирует TLS на `:443`, проксирует WebSocket с `POST` и `Upgrade: tailscale-control-protocol` в Headscale. | Хаб VPS, `:80`/`:443` |
 | **Embedded DERP + STUN** | STUN (`3478/udp`) помогает узлам определить внешний адрес за NAT. Если прямой UDP не пробился, DERP (`443/tcp` через `/derp`) ретранслирует зашифрованный трафик. | Хаб VPS, внутри Headscale |
 | **Клиент Tailscale** | Поднимает WireGuard-туннели между узлами, перехватывает DNS на `100.100.100.100`. | Каждый узел сети |
-| **AdGuard Home** *(опционально)* | Split-DNS для корпоративной зоны `intra.example.com`, когда имён много или они часто меняются. | Отдельный узел `dns-01` внутри tailnet |
+| **AdGuard Home** *(опционально)* | Split-DNS для корпоративной зоны `intra.example.com`, когда имён много или они часто меняются. | Отдельный узел `dns-01` внутри tailnet **или** сам хаб в сценарии all-in-one |
 | **Subnet-router** | Linux-шлюз в офисе/ЦОД, открывающий доступ к LAN (`10.42.0.0/24`) для устройств без клиента Tailscale. | Узел в целевой LAN |
 | **Exit-node** | Точка выхода в интернет для узлов в ненадёжных сетях. | Выделенный VPS/узел |
 | **Headplane** *(опционально)* | Веб-интерфейс поверх API Headscale (узлы, ключи, маршруты). | Хаб VPS, `:3000` (`/admin`) |
@@ -71,9 +72,14 @@
 
 ## 2. Подготовка инфраструктуры
 
-1. **Хаб (VPS):** современный Linux со статическим публичным IPv4 и установленным Docker Compose v2.
-   - Держите хаб **вне tailnet**: совместный запуск `headscale` и `tailscaled` на одной ОС официально не поддерживается и вызывает конфликты маршрутизации, subnet-router и MagicDNS.
-   - *Оговорка для малых all-in-one инсталляций:* если клиент Tailscale всё же ставят на хаб ради доступа к метрикам по `100.64.x.x`, обязательно запускайте его с `--accept-dns=false` и не анонсируйте с него маршруты или exit-node.
+1. **Хаб (VPS):** современный Linux со статическим публичным IPv4 и установленным Docker Compose v2. Выберите одну из двух схем:
+   - **Вариант 1 — раздельный (официально рекомендуемый по FAQ Headscale):** хаб VPS остаётся вне tailnet (`Headscale` + прокси + `Headplane`), а `AdGuard Home` (`dns-01`) и веб-сервисы живут на узлах внутри tailnet.
+   - **Вариант 2 — компактный all-in-one на одном VPS (проверенный на практике):** на том же VPS дополнительно ставится клиент `tailscale` (получает `100.64.0.1`) и `AdGuard Home` (`network_mode: host`, слушает `100.64.0.1:53`). Один сервер закрывает хаб, DERP, split-DNS, внутренний reverse proxy и локальную канарейку data plane (`tailscale ping --tsmp`).
+   - **Четыре обязательных правила для all-in-one** (без них сработают конфликты из FAQ):
+     1. На клиенте Tailscale хаба **всегда** `--accept-dns=false` (исключает DNS-петлю на самом хабе).
+     2. **Не включать** на хабе `--advertise-routes` (`subnet-router`) и `--advertise-exit-node` — для этого используйте отдельные узлы.
+     3. Порт `53/tcp+udp` привязывать **строго** к `100.64.0.1` и `127.0.0.1` — публичный IP хаба на порту `53` должен быть закрыт на IPv4 и IPv6. На Ubuntu с `systemd-resolved` порт `127.0.0.53:53` занят, поэтому привязывайте AdGuard к `100.64.0.1:53`, а не к `0.0.0.0:53`.
+     4. Официально совмещение не поддерживается FAQ Headscale: при нетипичной маршрутизации на хабе проверяйте `ip route show table 52`.
 2. **Сетевой экран хаба:**
    - Разрешите из интернета: `443/tcp` (HTTPS + DERP), `3478/udp` (STUN), `80/tcp` (только если используете ACME HTTP-01).
    - Закройте от интернета: `53/tcp+udp`, `8080`, `9090` (метрики), `50443` (gRPC), `3000` (Headplane).
@@ -438,6 +444,25 @@ dns:
    ```bash
    dig +short @100.64.0.1 wiki.intra.example.com
    ```
+
+**Для сценария all-in-one (AdGuard Home на самом хабе):**
+1. Подключите хаб в tailnet с тегом `tag:dns` и отключённым приёмом DNS:
+   ```bash
+   sudo tailscale up --login-server=https://hs.example.com --hostname=hub-dns --accept-dns=false --authkey=<PREAUTH_KEY>
+   ```
+2. Поднимите AdGuard Home в `host`-сети (`/opt/adguardhome/compose.yaml`):
+   ```yaml
+   services:
+     adguardhome:
+       image: adguard/adguardhome:v0.107.79
+       container_name: adguardhome
+       restart: unless-stopped
+       network_mode: host
+       volumes:
+         - ./work:/opt/adguardhome/work
+         - ./conf:/opt/adguardhome/conf
+   ```
+3. Привяжите DNS строго к `100.64.0.1:53`, а веб-интерфейс — к `127.0.0.1:3000`. После перезагрузки VPS контейнер может стартовать раньше интерфейса `tailscale0` — проверяйте `ss -lunp | grep 100.64.0.1:53` (либо добавьте `After=tailscaled.service` для Docker).
 
 > **Главные грабли DNS:**
 > - На Linux-клиентах при использовании корпоративного DNS включите `sudo tailscale set --accept-dns=true`.

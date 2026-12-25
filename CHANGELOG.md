@@ -5,7 +5,7 @@
 Обе предыдущие версии (`Headscale.md` и `Headscale-v2.md`) объединены в одно непротиворечивое руководство под **Headscale 0.29.9** и **Headplane 0.8.3**; устаревшие `Headscale-v2.md` и `Headscale.pdf` удалены из корня (доступны в истории Git).
 
 Ключевые исправления:
-- Устранено противоречие по топологии: хаб VPS (`hs.example.com`) вынесен строго за пределы tailnet, а внутренний DNS (`dns-01`) и сервисы работают внутри tailnet.
+- Устранено противоречие по топологии: разведены два согласованных сценария — раздельный (по официальному FAQ) и проверенный компактный all-in-one на одном VPS с явными ограничениями (`--accept-dns=false`, без `subnet-router`/`exit-node`).
 - Закреплено правило трёх доменов (`hs.example.com`, `ts.example.com`, `intra.example.com`), исключающее петли split-DNS и утечку wildcard `*.ts`.
 - Дан цельный, готовый для `0.29.9` `config.yaml` (без копирования `config-example.yaml` с демо-IP `198.51.100.1`), с `trusted_proxies`, `override_local_dns: false` и встроенным DERP.
 - Исправлены команды и флаги: `docker compose run --rm headscale configtest` до первого запуска, `--advertise-tags` у клиента Tailscale, `--user <USER_ID>` для личных `preauthkeys`, `ip_forward=1` и `autogroup:internet` для `exit-node`, `--accept-routes=true` на Linux.

@@ -8,7 +8,7 @@
 
 ## Состав руководства
 
-- **Архитектура и правило трёх доменов:** разделение `hs.`, `ts.` и `intra.`, схема control plane / data plane / DNS.
+- **Архитектура и правило трёх доменов:** разделение `hs.`, `ts.` и `intra.`, схема control plane / data plane / DNS, два сценария топологии (раздельный по FAQ и компактный all-in-one на одном VPS).
 - **Развёртывание:** готовый `config.yaml` для `0.29.9`, `compose.yaml` (Caddy и Traefik), встроенный DERP + STUN.
 - **Узлы и политика доступа:** `grants`, `tagOwners`, личные и тегированные узлы, `preauthkeys` и интерактивная регистрация.
 - **Внутренний DNS:** `extra_records` / `extra_records_path` и split-DNS через AdGuard Home.
