@@ -291,10 +291,10 @@ hs users create anna
 **Способ А: по pre-auth ключу (для серверов и автоматизации)**
 
 ```bash
-# На хабе: ключ для тегированного сервера (одноразовый, --user не нужен)
+# На хабе: ключ для тегированного сервера (одноразовый, --user не нужен; тег подтянется из ключа)
 hs preauthkeys create --tags tag:srv --expiration 1h
 
-# На сервере wiki-01 (флаг клиента: --advertise-tags)
+# На сервере wiki-01 (при интерактивной регистрации без --authkey флаг --advertise-tags обязателен)
 sudo tailscale up --login-server=https://hs.example.com --hostname=wiki-01 --advertise-tags=tag:srv --authkey=<PREAUTH_KEY>
 ```
 
@@ -328,7 +328,7 @@ tailscale ip -4
 
 ### Настройка политики Grants (`/opt/headscale/config/acl.hujson`)
 
-Начните с явных разрешений (вместо устаревшего блока `acls` используйте `grants`):
+Начните с явных разрешений (вместо устаревшего блока `acls` используйте `grants`). **Важно:** тегированные узлы (`tag:srv`) не наследуют права пользователя — входящий доступ к ним нужно разрешать в `grants` явно, иначе `tailscale ping` будет работать, а новые входящие TCP-соединения заблокируются.
 
 ```jsonc
 {
@@ -414,7 +414,7 @@ dns:
 
 ### Вариант Б: Split-DNS через AdGuard Home (масштабируемый вариант)
 
-Подходит, когда сервисов много, нужны CNAME/шаблоны или уже есть корпоративный DNS.
+Подходит, когда сервисов много, нужны CNAME/шаблоны или уже есть корпоративный DNS. Если до этого использовали Вариант А, очистите дублирующие записи (`extra_records: []`).
 
 1. Подключите отдельный узел `dns-01` с тегом `tag:dns` (например, `100.64.0.1`) и **отключите на нём приём DNS из tailnet**, чтобы избежать петли:
    ```bash
@@ -609,12 +609,30 @@ sqlite3 /opt/headscale/data/db.sqlite ".backup '/backup/headscale-$(date +%F).db
 5. `https://wiki.intra.example.com` открывается в браузере с валидным TLS.
 6. Негативный тест: с устройства без прав в `acl.hujson` и из интернета без VPN сервис недоступен.
 
+### Быстрая локализация: узел не виден
+
+Чтобы не гадать, на каком слое оборвалась связь, проверьте четыре шага по порядку:
+
+1. `tailscale ping <ip>` (disco) — проверяет, видят ли узлы друг друга через WireGuard или DERP.
+2. `tailscale ping --icmp <ip>` — проверяет сквозной ICMP до ОС и наличие обратного маршрута в `netmap` пира.
+3. `ping -4 <ip>` против `ping -6 <fd7a:...>` — отделяет поломку IPv6 от проблем с IPv4.
+4. `curl -v` / `nc -vz <ip> <port>` — проверяет прикладной порт и локальный фаервол ОС.
+
+Команды экстренного восстановления пути:
+- `tailscale debug restun` — принудительно переустанавливает STUN/NAT-маппинг при смене шлюза или «прыгающих» портах.
+- `tailscale debug force-prefer-derp 999` (сброс `0`) — проверка проблемы смешанного DERP (свой + публичный) без правки конфига сервера.
+- Перезапуск демона на пирах при устаревшем `netmap`: `systemctl restart tailscaled` (Linux), `launchctl kickstart -k system/com.tailscale.tailscaled` (macOS), `Restart-Service Tailscale` (Windows).
+- Сбор логов для разбора инцидента: `tailscale debug daemon-logs` и `tailscale bugreport`.
+
 ### Таблица диагностики
 
 | Симптом | Что проверить | Решение |
 |---|---|---|
 | Регистрация зависла, `login-server` недоступен | `curl -fsS https://hs.example.com/health`, DNS (нет ли CDN-прокси), логи прокси | Отключите CDN-прокси на `A`-записи; проверьте проброс `Upgrade: tailscale-control-protocol` и порт `:8080` |
 | `tailscale status` показывает `online`, но трафик не ходит | `tailscale ping --tsmp <ip>`, `tailscale netcheck`, версии клиента и Headscale | Обновите Headscale/клиенты до актуального `stable` (исправляет рассинхрон capability-версий) |
+| `tailscale ping` проходит, а обычный `ping`, SSH, RDP или HTTPS — нет | Теги узла в `acl.hujson`, локальный фаервол ОС (`New-NetFirewallRule` на Windows) | Разрешите порт к `tag:srv` в `grants`; на Windows откройте входящие на интерфейсе `-InterfaceAlias Tailscale` только для нужных портов |
+| На Windows `ping <имя>` не отвечает, хотя `ping -4 <ip>` работает | `ping -6 <fd7a:...>` и `nslookup <имя>` | Windows предпочитает `AAAA` (`fd7a:115c:a1e0::x`); почините ICMPv6/IPv6-путь или проверяйте явно по `-4` |
+| Плавающая связность при смешанном DERP, смене сети или соседнем VPN | Разные home DERP, смена шлюза в логах, наличие ZeroTier / TUN-прокси | Проверьте `tailscale debug force-prefer-derp 999` (или оставьте `urls: []`), выполните `tailscale debug restun`, временно отключите соседний оверлей |
 | Постоянно `relay`, нет прямого P2P | `tailscale netcheck` на обоих узлах, `ss -lunp \| grep 3478` на хабе | Откройте `3478/udp` на хабе; симметричный NAT на обоих концах — норма, трафик пойдёт через DERP |
 | `tailscale netcheck` не видит свой DERP | `curl -fsS -o /dev/null -w '%{http_code}\n' https://hs.example.com/derp/probe` | Добейтесь кода `200`, проверьте `ipv4:` в `derp.server` и отсутствие демо-IP `198.51.100.1` |
 | По IP открывается, по имени `*.intra` или `*.ts` — нет | `tailscale dns status`, `dig @100.64.0.1 <имя>`, публичный DNS на wildcard | Удалите публичный wildcard `*.ts.example.com`; на Linux включите `--accept-dns=true`; на `dns-01` — `--accept-dns=false` |
