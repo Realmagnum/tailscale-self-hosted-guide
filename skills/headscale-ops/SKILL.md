@@ -32,6 +32,7 @@ docker run --rm --network none \
 - Read `BREAKING` / `deprecated` / `removed` in the target release notes before touching `config.yaml`.
 - **Patch auto-updates** (e.g., `0.29.8 → 0.29.9`) are safe only with: ≥ 24h release-age delay, `sqlite3 .backup` + `PRAGMA integrity_check`, online-peer count check 20–30s after restart, and automatic rollback on drop.
 - **Stop gate on `0.30.x`:** `0.30` rewrites the CLI (`configtest` → `check all`, `health` → `debug health`), removes gRPC, and runs an irreversible DB migration. Never auto-bump into `0.30.x`.
+- **E2E upgrade rehearsal:** before minor upgrades (`0.29.9 → 0.30.x`), test the image swap in a disposable Docker Compose stack with two Tailscale test containers and verify `users`/`nodes`/`machine_key`/`node_key`/IPs and `tailscale ping` survive intact.
 
 ## 3. Embedded DERP / STUN & Metrics Verification
 
@@ -60,4 +61,5 @@ docker run --rm --network none \
 ## 6. Backups & Control-Plane Probe
 
 - Always back up SQLite with `sqlite3 ... ".backup ..."` (never `cp` or direct reads, which cause `database is locked`), bundle with `config/` + `noise_private.key` + `derp_server_private.key`, encrypt with `age`, rotate (`14d`), and store off-host.
+- For low-RPO setups, use **Litestream → S3** for continuous SQLite WAL replication (still backing up `config/` and private keys separately with `age` or a secrets manager).
 - For zero-Prometheus `last_seen` alerts on `tag:srv` nodes via a 5-minute `systemd` timer, use [scripts/headscale-node-probe.py](scripts/headscale-node-probe.py) *(re-verify `-o json` field names after upgrading to `0.30.x`)*.

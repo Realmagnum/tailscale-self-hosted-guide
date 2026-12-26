@@ -32,6 +32,7 @@ docker run --rm --network none \
 - Перед правкой `config.yaml` прочитайте `BREAKING` / `deprecated` / `removed` в Release Notes целевого тега.
 - **Автообновление patch-релизов** (`0.29.8 → 0.29.9`) допустимо только при задержке ≥ 24 ч, `sqlite3 .backup` + `PRAGMA integrity_check`, проверке числа online-пиров через 20–30 с и автооткате.
 - **Стоп-гейт на `0.30.x`:** в `0.30` переписан CLI (`configtest` → `check all`, `health` → `debug health`), удалён gRPC и миграция БД необратима — не обновляйтесь туда автоматически.
+- **E2E-репетиция обновления:** перед минорным переходом (`0.29.9 → 0.30.x`) проверьте смену образа в тестовом Docker Compose с двумя контейнерами Tailscale: `users`/`nodes`/`machine_key`/`node_key`/IP и `tailscale ping` должны сохраниться без сбоев.
 
 ## 3. Проверка DERP / STUN и метрик Prometheus
 
@@ -60,4 +61,5 @@ docker run --rm --network none \
 ## 6. Бэкапы и проба живости узлов
 
 - Снимайте SQLite только через `sqlite3 ... ".backup ..."` (не `cp` и не прямое чтение — иначе `database is locked`), упаковывайте вместе с `config/`, `noise_private.key` и `derp_server_private.key`, шифруйте через `age`, ротируйте (`14d`) и выносите с хоста.
+- Для минимального RPO используйте **Litestream → S3** для непрерывной репликации SQLite WAL (конфиги `config/` и приватные ключи при этом всё равно сохраняйте отдельно через `age` или менеджер секретов).
 - Для контроля `last_seen` узлов `tag:srv` без Prometheus используйте [scripts/headscale-node-probe.py](scripts/headscale-node-probe.py) по `systemd` timer раз в 5 минут *(после перехода на `0.30.x` перепроверьте имена полей `-o json`)*.

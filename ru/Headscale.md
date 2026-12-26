@@ -511,6 +511,58 @@ dns:
 > - На Linux-клиентах при использовании корпоративного DNS включите `sudo tailscale set --accept-dns=true`.
 > - Не вешайте split-DNS на корневой домен `example.com`, если на нём же висит `hs.example.com`: при падении `dns-01` клиенты не смогут переподключиться к хабу.
 
+### Публикация выбранных сервисов в интернет (сценарий Edge VPS)
+
+Если внутренние сервисы (`n8n`, `Nextcloud`, `Vaultwarden`, клиентские порталы) работают за CGNAT или офисным NAT, их можно избирательно вывести в интернет через небольшой публичный **Edge VPS** (`tag:edge`) — без проброса входящих портов на офисном роутере и без раскрытия его реального IP:
+
+```text
+Интернет (HTTPS :443) ──► Edge VPS (Caddy, tag:edge) ══ WireGuard tailnet ══► Backend (tag:srv, 100.64.0.2:5678)
+                            │                                                     (за CGNAT/NAT,
+                            └─ /admin/*, /webhook/* только с 100.64.0.0/10         входящие порты закрыты)
+```
+
+1. **Разделение или совмещение с хабом:** предпочтительно вынести `edge-proxy` на отдельный VPS. При совмещении на хабе (all-in-one) **всегда** подключайте VPS с `--accept-dns=false` (иначе возникнет DNS-петля) и не анонсируйте с него маршруты или `exit-node`. Запускайте Caddy на хосте или с `network_mode: host`, чтобы он напрямую видел `tailscale0` (`100.64.x.x`).
+2. **Политика `grants` по принципу минимальных привилегий (`acl.hujson`):** разрешите `tag:edge` доступ **только** к конкретным портам публикуемых приложений на `tag:srv` (никогда `tcp:22` или `*`). При компрометации публичного VPS злоумышленник не попадёт по SSH на внутренние серверы и в другие подсети:
+   ```jsonc
+   {
+     "tagOwners": {
+       "tag:edge": ["infra@"],
+       "tag:srv": ["infra@"]
+     },
+     "grants": [
+       // Edge VPS видит ТОЛЬКО порты публикуемых приложений — без SSH (22) и LAN-подсетей
+       {
+         "src": ["tag:edge"],
+         "dst": ["tag:srv"],
+         "ip": ["tcp:5678", "tcp:8080"]
+       }
+     ]
+   }
+   ```
+3. **Конфиг Caddy с ограничением чувствительных путей (`/etc/caddy/Caddyfile`):**
+   ```caddyfile
+   app.example.com {
+       header {
+           Strict-Transport-Security "max-age=31536000; includeSubDomains"
+           X-Content-Type-Options "nosniff"
+           Referrer-Policy "strict-origin-when-cross-origin"
+           -Server
+       }
+
+       @tailnetOnly {
+           path /admin/* /webhook/*
+           not remote_ip 100.64.0.0/10
+       }
+       respond @tailnetOnly 403
+
+       reverse_proxy 100.64.0.2:5678
+   }
+   ```
+4. **Правила эксплуатации:**
+   - Разделяйте публичные имена (`app.example.com`), домен узлов (`ts.example.com`) и чисто внутренний `intra.example.com`.
+   - При ненадёжной локальной LAN привязывайте бэкенд на `tag:srv` к `100.64.0.2` (а не `0.0.0.0`) и доверяйте заголовку `X-Forwarded-For` только от Tailscale-IP edge VPS.
+   - Фильтр `not remote_ip 100.64.0.0/10` работает только при прямом приёме трафика на Caddy (без CDN-прокси перед ним) либо после настройки `trusted_proxies` в Caddy.
+
 ---
 
 ## 6. Филиалы (Subnet-router) и точка выхода (Exit-node)
@@ -633,6 +685,7 @@ Headplane (`0.8.3`) даёт веб-консоль для просмотра у�
 6. **Реальные IP в логах:** настройте `trusted_proxies` в `config.yaml`, иначе в логах Headscale будет только IP вашего прокси, и расследование инцидентов станет невозможным.
 7. **Авторизация на уровне приложений:** наличие доступа в tailnet не заменяет аутентификацию в самих сервисах (`wiki`, БД, админки).
 8. **Оффбординг и потеря устройства:** при увольнении или утере ноутбука немедленно отзовите узел (`hs nodes expire --identifier <ID>`), закройте доступ в IdP/OIDC и отзовите активные сессии приложений.
+9. **Базовый харденинг хаба и Edge VPS:** до отключения паролей SSH (`PasswordAuthentication no`, `PermitRootLogin prohibit-password`) проверьте непустой `authorized_keys` и откройте вторую SSH-сессию; включите `fail2ban` с нарастающим баном (`bantime.increment = true`); ограничьте размер `systemd-journald` (`/etc/systemd/journald.conf.d/size.conf`: `SystemMaxUse=500M`, `MaxRetentionSec=1month`), чтобы логи не забили диск VPS и не остановили SQLite; на VPS, входящем в tailnet, добавьте `ufw allow in on tailscale0`.
 
 ### Чек-лист перед допуском сотрудников (Security Gate)
 
@@ -669,6 +722,7 @@ Headplane (`0.8.3`) даёт веб-консоль для просмотра у�
 3. Обновите все клиенты Tailscale минимум до `v1.86.0`.
 4. Убедитесь, что все узлы имеют адреса внутри `100.64.0.0/10` и `fd7a:115c:a1e0::/48` (если ранее меняли `prefixes`, выполните `headscale nodes backfillips` ещё на `0.29` — в `0.30` команда удалена).
 5. Заранее проверьте конфиг бинарником `0.30` без остановки сервера: `headscale check all /etc/headscale/config.yaml`. В `0.30` конфиг строго типизирован — неизвестный или удалённый ключ останавливает старт.
+6. Отрепетируйте обновление в тестовом Docker Compose: поднимите `0.29.9` с двумя тестовыми контейнерами Tailscale, снимите срез `users`/`nodes`/`machine_key`/`node_key`/IP, переключите образ на целевой `0.30.x` и убедитесь, что узлы вернулись в `online`, ключи/IP не изменились, а `tailscale ping` и `ping` проходят.
 
 **Ключевые breaking changes:**
 - **Полная переработка CLI без переходного периода:** удалены флаги `--identifier`, `--name`, `--prefix`, `--auth-id`, `-f`; `--expiration` заменён на `--expiry`. CLI отказывается работать с сервером другой major/minor версии, а поля `-o json` переименованы.
@@ -716,6 +770,24 @@ find "$DEST" -type f -name 'headscale-*.tar.gz.age' -mtime +14 -delete
 ```
 
 Запускайте скрипт каждую ночь через `systemd` timer или `cron`, копируйте зашифрованные архивы вне хаба и проверьте восстановление на тестовой машине. При гибели VPS разверните новый сервер, переключите `A`-запись `hs.example.com`, восстановите `config/` и `data/` — узлы переподключатся автоматически.
+
+**Непрерывная репликация SQLite (Litestream → S3):** если нужен RPO в секунды/минуты вместо ночных снимков (или хаб работает на PaaS/эфемерном диске), подключите **Litestream** для потоковой отправки SQLite WAL в 1–2 S3-совместимых бакета:
+
+```yaml
+dbs:
+  - path: /opt/headscale/data/db.sqlite
+    replicas:
+      - name: s3-primary
+        type: s3
+        bucket: headscale-backups
+        path: headscale
+        endpoint: https://s3.example.com
+        region: us-east-1
+        snapshot-interval: 1h
+        retention: 24h
+```
+
+Litestream реплицирует только `db.sqlite` — файлы `config.yaml`, `acl.hujson`, `noise_private.key` и `derp_server_private.key` сохраняйте отдельно (шифруйте через `age` или храните в менеджере секретов).
 
 ### Мониторинг и устранение SPOF
 

@@ -511,6 +511,58 @@ Best when you have many services, need CNAMEs/wildcards, or already run corporat
 > - On Linux clients using corporate DNS, enable `sudo tailscale set --accept-dns=true`.
 > - Never point split-DNS at the apex domain `example.com` if `hs.example.com` lives under it: if `dns-01` goes down, clients cannot reconnect to the hub.
 
+### Publishing Selected Services to the Internet (Edge VPS Pattern)
+
+When self-hosted apps (`n8n`, `Nextcloud`, `Vaultwarden`, client portals) run behind CGNAT or an office NAT, you can publish only selected HTTPS endpoints via a small public **Edge VPS** (`tag:edge`) without opening any inbound ports on the office/homelab router or exposing its origin IP:
+
+```text
+Internet (HTTPS :443) ──► Edge VPS (Caddy, tag:edge) ══ WireGuard tailnet ══► Backend (tag:srv, 100.64.0.2:5678)
+                            │                                                     (behind CGNAT/NAT,
+                            └─ /admin/*, /webhook/* restricted to 100.64.0.0/10    zero inbound ports)
+```
+
+1. **Hub separation vs. co-location:** prefer a dedicated `edge-proxy` VPS separate from the Headscale hub. If co-located on the hub (all-in-one), **always** join the VPS with `--accept-dns=false` (omitting it causes a DNS loop on the hub) and never advertise routes or `exit-node` from it. Run Caddy on the host or with `network_mode: host` so it can reach `tailscale0` (`100.64.x.x`) directly.
+2. **Least-privilege `grants` policy (`acl.hujson`):** grant `tag:edge` access **only** to the exact published app ports on `tag:srv` (never `tcp:22` or `*`). If the public VPS is compromised, the attacker cannot SSH into internal servers or reach other LAN/tailnet nodes:
+   ```jsonc
+   {
+     "tagOwners": {
+       "tag:edge": ["infra@"],
+       "tag:srv": ["infra@"]
+     },
+     "grants": [
+       // Edge VPS reaches ONLY published app ports — never SSH (22) or LAN subnets
+       {
+         "src": ["tag:edge"],
+         "dst": ["tag:srv"],
+         "ip": ["tcp:5678", "tcp:8080"]
+       }
+     ]
+   }
+   ```
+3. **Caddy config with tailnet-only path guard (`/etc/caddy/Caddyfile`):**
+   ```caddyfile
+   app.example.com {
+       header {
+           Strict-Transport-Security "max-age=31536000; includeSubDomains"
+           X-Content-Type-Options "nosniff"
+           Referrer-Policy "strict-origin-when-cross-origin"
+           -Server
+       }
+
+       @tailnetOnly {
+           path /admin/* /webhook/*
+           not remote_ip 100.64.0.0/10
+       }
+       respond @tailnetOnly 403
+
+       reverse_proxy 100.64.0.2:5678
+   }
+   ```
+4. **Operational rules:**
+   - Keep public service hostnames (`app.example.com`) separate from `ts.example.com` and internal-only `intra.example.com`.
+   - Bind backend services on `tag:srv` to `100.64.0.2` (not `0.0.0.0`) when the local LAN is untrusted, and configure the app to trust `X-Forwarded-For` only from the edge VPS Tailscale IP.
+   - `not remote_ip 100.64.0.0/10` works only when Caddy receives traffic directly (no CDN proxy in front) or after configuring `trusted_proxies` in Caddy.
+
 ---
 
 ## 6. Branch Subnets (Subnet Router) & Egress (Exit Node)
@@ -633,6 +685,7 @@ Headplane (`0.8.3`) provides a web console for nodes, keys, and routes.
 6. **Real client IPs in logs:** configure `trusted_proxies` in `config.yaml`, otherwise logs only show your reverse proxy's IP.
 7. **Application-level auth:** tailnet membership does not replace authentication inside apps (`wiki`, databases, admin panels).
 8. **Offboarding & lost devices:** immediately expire the node (`hs nodes expire --identifier <ID>`), disable IdP/OIDC access, and revoke active app sessions.
+9. **Hub & Edge VPS baseline hardening:** before setting `PasswordAuthentication no` and `PermitRootLogin prohibit-password`, verify `authorized_keys` is non-empty and test a second SSH session; enable `fail2ban` with incremental bans (`bantime.increment = true`); cap `systemd-journald` (`/etc/systemd/journald.conf.d/size.conf`: `SystemMaxUse=500M`, `MaxRetentionSec=1month`) so logs do not fill small VPS disks and break SQLite; on VPS hosts inside the tailnet, allow `ufw allow in on tailscale0`.
 
 ### Security Gate Checklist
 
@@ -669,6 +722,7 @@ Headplane (`0.8.3`) provides a web console for nodes, keys, and routes.
 3. Upgrade all Tailscale clients to at least `v1.86.0`.
 4. Ensure all nodes hold addresses inside `100.64.0.0/10` and `fd7a:115c:a1e0::/48` (run `headscale nodes backfillips` on `0.29` if you ever changed `prefixes` — the command is removed in `0.30`).
 5. Pre-validate your config with the `0.30` binary without stopping the server: `headscale check all /etc/headscale/config.yaml`. `0.30` enforces strict typed config — unknown or removed keys halt startup.
+6. Rehearse the upgrade in a disposable Docker Compose sandbox: start `0.29.9` with two test Tailscale containers, snapshot `users`/`nodes`/`machine_key`/`node_key`/IPs, switch to the target `0.30.x` image, and verify nodes stay `online`, keys/IPs match, and `tailscale ping` + `ping` succeed.
 
 **Key breaking changes:**
 - **Complete CLI rewrite with no deprecation period:** `--identifier`, `--name`, `--prefix`, `--auth-id`, `-f` are removed; `--expiration` becomes `--expiry`. The CLI refuses to talk to a server of a different major/minor version, and `-o json` fields are renamed.
@@ -716,6 +770,24 @@ find "$DEST" -type f -name 'headscale-*.tar.gz.age' -mtime +14 -delete
 ```
 
 Run nightly via a `systemd` timer or `cron`, ship encrypted archives off-host, and test a restore on a disposable machine. If the VPS dies, provision a new server, point `hs.example.com` to it, restore `config/` and `data/` — nodes reconnect automatically.
+
+**Continuous SQLite replication (Litestream → S3):** when you need RPO in seconds/minutes instead of nightly snapshots (or run on ephemeral/PaaS platforms), attach **Litestream** to stream SQLite WAL continuously to 1–2 S3-compatible buckets:
+
+```yaml
+dbs:
+  - path: /opt/headscale/data/db.sqlite
+    replicas:
+      - name: s3-primary
+        type: s3
+        bucket: headscale-backups
+        path: headscale
+        endpoint: https://s3.example.com
+        region: us-east-1
+        snapshot-interval: 1h
+        retention: 24h
+```
+
+Litestream replicates only `db.sqlite` — back up `config.yaml`, `acl.hujson`, `noise_private.key`, and `derp_server_private.key` separately (encrypted with `age` or in a secrets manager).
 
 ### Monitoring, SPOF Removal & Scaling Limits
 
