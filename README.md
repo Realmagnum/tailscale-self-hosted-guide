@@ -18,6 +18,15 @@ Practical deployment and operations guide for running a self-hosted **Headscale 
 | [AGENTS.md](AGENTS.md) | Operational runbook for AI agents: intake questionnaire, deployment plan format, phased rollout gates, and rollback |
 | [CHANGELOG.md](CHANGELOG.md) | Release and revision history |
 
+## Ecosystem & Projects
+
+| Project | Links | Role |
+|---|---|---|
+| **Tailscale** | [tailscale.com](https://tailscale.com/) · [GitHub](https://github.com/tailscale/tailscale) | WireGuard-based mesh VPN client installed on servers, laptops, and phones; builds direct P2P tunnels and handles NAT traversal. |
+| **Headscale** | [headscale.net](https://headscale.net/) · [GitHub](https://github.com/juanfont/headscale) | Open-source self-hosted control plane replacing Tailscale Inc.'s coordination server for a single tailnet (keys, netmap, MagicDNS, grants, embedded DERP). |
+| **Headplane** | [headplane.net](https://headplane.net/) · [GitHub](https://github.com/tale/headplane) | Optional web UI over the Headscale API to inspect nodes, approve subnet/exit routes, and manage keys. |
+| **Ownscale** | [ownscale.net](https://ownscale.net/) · [GitHub](https://github.com/gabriel-vasile/ownscale) | Open-source multi-tenant coordination server and web console built on Headscale for hosting multiple isolated organizations (tailnets) on one server (`BSD-3-Clause`, early `v0.1.x`). |
+
 ## Agent Skills (`skills/`)
 
 Reusable, sanitized skills for AI agents (symlink or copy `skills/*` into `~/.agents/skills/`, `~/.config/opencode/skills/`, or `~/.hermes/skills/`):

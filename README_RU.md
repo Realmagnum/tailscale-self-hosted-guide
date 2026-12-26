@@ -13,6 +13,15 @@
 | [ru/AGENTS.md](ru/AGENTS.md) | Инструкция для AI-агентов: анкета сбора вводных, формат плана, пофазное развёртывание и откат |
 | [ru/CHANGELOG.md](ru/CHANGELOG.md) | История изменений |
 
+## Проекты экосистемы
+
+| Проект | Ссылки | Для чего нужен |
+|---|---|---|
+| **Tailscale** | [tailscale.com](https://tailscale.com/) · [GitHub](https://github.com/tailscale/tailscale) | Mesh VPN-клиент на базе WireGuard для серверов, ноутбуков и смартфонов; поднимает прямые P2P-туннели и пробивает NAT. |
+| **Headscale** | [headscale.net](https://headscale.net/) · [GitHub](https://github.com/juanfont/headscale) | Open-source self-hosted control plane вместо облачного сервера координации Tailscale Inc. для одного `tailnet` (ключи, `netmap`, MagicDNS, `grants`, встроенный DERP). |
+| **Headplane** | [headplane.net](https://headplane.net/) · [GitHub](https://github.com/tale/headplane) | Опциональный веб-интерфейс поверх API Headscale для просмотра узлов, одобрения маршрутов и управления ключами. |
+| **Ownscale** | [ownscale.net](https://ownscale.net/) · [GitHub](https://github.com/gabriel-vasile/ownscale) | Open-source мультитенантный сервер координации и веб-консоль поверх Headscale для запуска нескольких изолированных организаций (`tailnet`) на одном сервере (`BSD-3-Clause`, ранняя ветка `v0.1.x`). |
+
 ## Скиллы для AI-агентов (`ru/skills/`)
 
 Переиспользуемые обезличенные скиллы для AI-агентов (скопируйте или сделайте симлинк `ru/skills/*` в `~/.agents/skills/`, `~/.config/opencode/skills/` или `~/.hermes/skills/`):
