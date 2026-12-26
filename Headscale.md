@@ -299,51 +299,9 @@ hs users create infra
 hs users create anna
 ```
 
-### Подключение серверов и клиентов
-
-Установите клиент Tailscale (строго канал **stable**, чётные минорные версии). На Linux включите службу: `sudo systemctl enable --now tailscaled`.
-
-**Способ А: по pre-auth ключу (для серверов и автоматизации)**
-
-```bash
-# На хабе: ключ для тегированного сервера (одноразовый, --user не нужен; тег подтянется из ключа)
-hs preauthkeys create --tags tag:srv --expiration 1h
-
-# На сервере wiki-01 (при интерактивной регистрации без --authkey флаг --advertise-tags обязателен)
-sudo tailscale up --login-server=https://hs.example.com --hostname=wiki-01 --advertise-tags=tag:srv --authkey=<PREAUTH_KEY>
-```
-
-Для личного устройства сначала узнайте числовой `ID` пользователя, затем выпустите ключ:
-
-```bash
-hs users list
-hs preauthkeys create --user <USER_ID> --expiration 1h
-```
-
-**Способ Б: интерактивная регистрация (для сотрудников)**
-
-```bash
-# На ноутбуке (Windows/macOS — без sudo, через CLI или GUI настройки custom server)
-sudo tailscale up --login-server=https://hs.example.com --hostname=anna-pc
-```
-
-Клиент выведет ссылку со строкой `auth-id`. Сверьте её с сотрудником и подтвердите на хабе:
-
-```bash
-hs auth register --auth-id <AUTH_ID> --user anna
-```
-
-Проверьте список узлов и выданные адреса:
-
-```bash
-hs nodes list
-# На сервере wiki-01 (например, 100.64.0.2):
-tailscale ip -4
-```
-
 ### Настройка политики Grants (`/opt/headscale/config/acl.hujson`)
 
-Начните с явных разрешений (вместо устаревшего блока `acls` используйте `grants`). **Важно:** тегированные узлы (`tag:srv`) не наследуют права пользователя — входящий доступ к ним нужно разрешать в `grants` явно, иначе `tailscale ping` будет работать, а новые входящие TCP-соединения заблокируются.
+Настройте политику до регистрации узлов, чтобы `tagOwners` уже существовал к моменту подключения тегированных серверов. Вместо устаревшего блока `acls` используйте `grants`. **Важно:** тегированные узлы (`tag:srv`) не наследуют права пользователя — входящий доступ к ним нужно разрешать в `grants` явно, иначе `tailscale ping` будет работать, а новые входящие TCP-соединения заблокируются.
 
 ```jsonc
 {
@@ -387,6 +345,48 @@ hs policy check -f /etc/headscale/acl.hujson
 docker compose -f /opt/headscale/compose.yaml kill -s HUP headscale
 ```
 
+### Подключение серверов и клиентов
+
+Установите клиент Tailscale (строго канал **stable**, чётные минорные версии). На Linux включите службу: `sudo systemctl enable --now tailscaled`.
+
+**Способ А: по pre-auth ключу (для серверов и автоматизации)**
+
+```bash
+# На хабе: ключ для тегированного сервера (одноразовый, --user не нужен; тег подтянется из ключа)
+hs preauthkeys create --tags tag:srv --expiration 1h
+
+# На сервере wiki-01 (флаг --advertise-tags не нужен: тег берётся из authkey; он обязателен только при интерактивной регистрации)
+sudo tailscale up --login-server=https://hs.example.com --hostname=wiki-01 --authkey=<PREAUTH_KEY>
+```
+
+Для личного устройства сначала узнайте числовой `ID` пользователя, затем выпустите ключ:
+
+```bash
+hs users list
+hs preauthkeys create --user <USER_ID> --expiration 1h
+```
+
+**Способ Б: интерактивная регистрация (для сотрудников)**
+
+```bash
+# На ноутбуке (Windows/macOS — без sudo, через CLI или GUI настройки custom server)
+sudo tailscale up --login-server=https://hs.example.com --hostname=anna-pc
+```
+
+Клиент выведет ссылку со строкой `auth-id`. Сверьте её с сотрудником и подтвердите на хабе:
+
+```bash
+hs auth register --auth-id <AUTH_ID> --user anna
+```
+
+Проверьте список узлов и выданные адреса:
+
+```bash
+hs nodes list
+# На сервере wiki-01 (например, 100.64.0.2):
+tailscale ip -4
+```
+
 ### Проверка пилота с ноутбука
 
 ```bash
@@ -396,7 +396,7 @@ tailscale debug derp corp
 tailscale netcheck
 ```
 
-В выводе `netcheck` должен появиться ваш регион `corp` с реальной задержкой.
+В выводе `netcheck` должен появиться ваш регион `corp` с реальной задержкой. Команда `tailscale ping` проверяет связность туннеля; доступ к прикладному порту `443` проверяется на следующем шаге.
 
 ---
 
@@ -425,7 +425,7 @@ dns:
 
 Либо вынесите записи в JSON-файл `extra_records_path: /var/lib/headscale/extra-records.json` — Headscale отслеживает его по контрольной сумме и применяет изменения без рестарта.
 
-Примените конфиг: `docker compose run --rm headscale configtest && docker compose restart headscale`.
+Примените конфиг: `hs configtest && docker compose restart headscale`.
 
 ### Вариант Б: Split-DNS через AdGuard Home (масштабируемый вариант)
 
@@ -435,7 +435,7 @@ dns:
    ```bash
    sudo tailscale set --accept-dns=false
    ```
-2. Установите AdGuard Home, привяжите DNS-слушатель (`53/tcp+udp`) строго к `100.64.0.1` и `127.0.0.1` (веб-интерфейс `:3000` оставьте на `127.0.0.1`). Задайте внешние апстримы (например, `1.1.1.1`, `9.9.9.9`).
+2. Установите AdGuard Home. В `AdGuardHome.yaml` привяжите DNS-слушатель (`dns.bind_hosts`) строго к `[100.64.0.1, 127.0.0.1]` (порт `53`), а веб-интерфейс (`http.address`) оставьте на `127.0.0.1:3000`. Задайте внешние апстримы (например, `1.1.1.1`, `9.9.9.9`).
 3. В разделе **Фильтры → Перезапись DNS** добавьте `wiki.intra.example.com → 100.64.0.2`.
 4. На хабе в `/opt/headscale/config/config.yaml` пропишите split-зону:
    ```yaml
@@ -471,7 +471,7 @@ dns:
          - ./work:/opt/adguardhome/work
          - ./conf:/opt/adguardhome/conf
    ```
-3. Привяжите DNS строго к `100.64.0.1:53`, а веб-интерфейс — к `127.0.0.1:3000`. После перезагрузки VPS контейнер может стартовать раньше интерфейса `tailscale0` — проверяйте `ss -lunp | grep 100.64.0.1:53` (либо добавьте `After=tailscaled.service` для Docker).
+3. В `AdGuardHome.yaml` задайте `dns.bind_hosts: [100.64.0.1, 127.0.0.1]` и `http.address: 127.0.0.1:3000` (или `100.64.0.1:3001`, но не `0.0.0.0`). После перезагрузки VPS контейнер может стартовать раньше интерфейса `tailscale0` — проверяйте `ss -lunp | grep 100.64.0.1:53` (либо добавьте `After=tailscaled.service` для Docker).
 
 > **Главные грабли DNS:**
 > - На Linux-клиентах при использовании корпоративного DNS включите `sudo tailscale set --accept-dns=true`.
@@ -535,7 +535,7 @@ Headplane (`0.8.3`) даёт веб-консоль для просмотра у�
    ```bash
    hs apikeys create --expiration 90d
    ```
-2. Создайте `/opt/headscale/headplane/config.yaml`:
+2. Создайте `/opt/headscale/headplane/config.yaml` (`cookie_secret` сгенерируйте ровно на 32 символа, например `openssl rand -hex 16`, а в `compose.yaml` обязательно смонтируйте постоянный том `- ./headplane/data:/var/lib/headplane`):
    ```yaml
    server:
      host: "0.0.0.0"
@@ -619,15 +619,17 @@ Headplane (`0.8.3`) даёт веб-консоль для просмотра у�
 
 **Ключевые breaking changes:**
 - **Полная переработка CLI без переходного периода:** удалены флаги `--identifier`, `--name`, `--prefix`, `--auth-id`, `-f`; `--expiration` заменён на `--expiry`. CLI отказывается работать с сервером другой major/minor версии, а поля `-o json` переименованы.
-  | Было (`0.29.x`) | Стало (`0.30.x`) |
-  |---|---|
-  | `headscale configtest` | `headscale check all` |
-  | `headscale policy check -f acl.hujson` | `headscale check policy acl.hujson` |
-  | `headscale health` *(в т.ч. Docker healthcheck)* | `headscale debug health` |
-  | `headscale preauthkeys create -u 1` | `headscale auth keys create <user>` |
-  | `headscale apikeys create` | `headscale api keys create` |
-  | `headscale nodes list-routes` | `headscale nodes routes list` |
-  | `headscale nodes approve-routes -i 4 -r ...` | `headscale nodes routes set 4 ...` |
+
+| Было (`0.29.x`) | Стало (`0.30.x`) |
+|---|---|
+| `headscale configtest` | `headscale check all` |
+| `headscale policy check -f acl.hujson` | `headscale check policy acl.hujson` |
+| `headscale health` *(в т.ч. Docker healthcheck)* | `headscale debug health` |
+| `headscale preauthkeys create -u 1` | `headscale auth keys create <user>` |
+| `headscale apikeys create` | `headscale api keys create` |
+| `headscale nodes list-routes` | `headscale nodes routes list` |
+| `headscale nodes approve-routes -i 4 -r ...` | `headscale nodes routes set 4 ...` |
+
 - **API и gRPC:** gRPC удалён; `/api/v1` объявлен устаревшим (удаление в `0.33`); добавлен совместимый Tailscale API (`/api/v2`) и OAuth-клиенты.
 - **Политики и маршруты:** в `grants.ip` допускается по одному порту или диапазону на элемент (`"tcp:80", "tcp:443"` вместо `"tcp:80,443"`); теги из auth-ключа должны существовать в `tagOwners` на момент регистрации; для `exit-node` должны быть одобрены **оба** маршрута `0.0.0.0/0` и `::/0`.
 - **Ключи:** каждый нужный старый ключ нужно использовать хотя бы раз на `0.30`/`0.31` (перехэширование с bcrypt на SHA-256), а legacy-ключи (`prefix.secret`, `hskey-auth-legacy-*`) перевыпустить до `0.32`.
