@@ -2,6 +2,11 @@
 
 🌐 **English** · [Русская версия](ru/CHANGELOG.md)
 
+## v1.2.0 (2026-12-26) — Bilingual AI Agent Skills (`skills/` & `ru/skills/`)
+
+- Added three sanitized, reusable AI-agent skills in both English (`skills/`) and Russian (`ru/skills/`): `headscale-deploy`, `headscale-ops` (with `unattended-upgrades-tailscale.md` and `subnet-router-migration.md` references), and `tailscale-ops` (with `scripts/tailscale-health.sh`).
+- Updated `README.md`, `README_RU.md`, `AGENTS.md`, and `ru/AGENTS.md` with skill references and installation paths.
+
 ## v1.1.0 (2026-12-26) — Bilingual EN/RU Structure, `AGENTS.md`, `QUICKSTART.md` & Production Practices
 
 - Converted repository to a symmetric bilingual layout: English as primary in root (`README.md`, `QUICKSTART.md`, `Headscale.md`, `AGENTS.md`, `CHANGELOG.md`) and Russian in `README_RU.md` + `ru/*`.

@@ -6,6 +6,14 @@ This document defines the operational workflow for AI agents deploying a self-ho
 
 ---
 
+## Related Agent Skills
+
+- [skills/headscale-deploy](skills/headscale-deploy/SKILL.md) — phased greenfield deployment.
+- [skills/headscale-ops](skills/headscale-ops/SKILL.md) — hub validation, upgrades, and fleet maintenance.
+- [skills/tailscale-ops](skills/tailscale-ops/SKILL.md) — node-level CLI diagnostics and `tailscale-health.sh`.
+
+---
+
 ## 1. Hard Guardrails
 
 1. **No changes before plan approval (`yes`):** never modify DNS, firewalls, sysctl, config files, or containers until Phase 0 intake is complete and the customer explicitly approves the plan with `yes`.

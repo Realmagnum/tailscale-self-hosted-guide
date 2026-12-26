@@ -13,6 +13,16 @@
 | [ru/AGENTS.md](ru/AGENTS.md) | Инструкция для AI-агентов: анкета сбора вводных, формат плана, пофазное развёртывание и откат |
 | [ru/CHANGELOG.md](ru/CHANGELOG.md) | История изменений |
 
+## Скиллы для AI-агентов (`ru/skills/`)
+
+Переиспользуемые обезличенные скиллы для AI-агентов (скопируйте или сделайте симлинк `ru/skills/*` в `~/.agents/skills/`, `~/.config/opencode/skills/` или `~/.hermes/skills/`):
+
+| Скилл | Назначение |
+|---|---|
+| [ru/skills/headscale-deploy](ru/skills/headscale-deploy/SKILL.md) | Развёртывание новой сети с нуля: анкета Фазы 0, пилот и эскалация |
+| [ru/skills/headscale-ops](ru/skills/headscale-ops/SKILL.md) | Валидация (`0.29.9`), обновления, DERP/Headplane, `unattended-upgrades` и перенос `subnet-router` |
+| [ru/skills/tailscale-ops](ru/skills/tailscale-ops/SKILL.md) | Диагностика через CLI, 4-слойная локализация, `serve`/`funnel` и [tailscale-health.sh](ru/skills/tailscale-ops/scripts/tailscale-health.sh) |
+
 ## Целевые версии
 
 - **Headscale:** `0.29.x` (проверено на `0.29.9`; нюансы перехода на `0.30.x` разобраны отдельно)

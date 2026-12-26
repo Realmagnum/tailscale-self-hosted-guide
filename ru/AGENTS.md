@@ -6,6 +6,14 @@
 
 ---
 
+## Связанные скиллы
+
+- [ru/skills/headscale-deploy](skills/headscale-deploy/SKILL.md) — пофазное развёртывание новой сети.
+- [ru/skills/headscale-ops](skills/headscale-ops/SKILL.md) — валидация хаба, обновления и обслуживание флота.
+- [ru/skills/tailscale-ops](skills/tailscale-ops/SKILL.md) — диагностика на узлах и `tailscale-health.sh`.
+
+---
+
 ## 1. Жёсткие правила безопасности (Hard Guardrails)
 
 1. **Никаких изменений до плана и `yes`:** не меняйте DNS, фаервол, sysctl, файлы конфигурации и контейнеры, пока не завершена Фаза 0 и заказчик явно не подтвердил план словом `yes`.

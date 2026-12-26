@@ -1,0 +1,57 @@
+---
+name: headscale-ops
+description: "Эксплуатация, валидация и обновление self-hosted хаба Headscale 0.29.x, встроенного DERP, Headplane 0.8.x и флота клиентов Tailscale."
+---
+
+# Скилл эксплуатации Headscale и флота клиентов
+
+🌐 [English version](../../../skills/headscale-ops/SKILL.md) · **Русский**
+
+Используйте этот скилл для управления **действующим** хабом Headscale (`0.29.x`), встроенным DERP/STUN, Headplane (`0.8.x`) и аудита/обновления клиентов Tailscale.
+
+## 1. Валидация конфигов в одноразовом контейнере (`0.29.9`)
+
+Конфиг, прошедший `configtest`, может упасть на `serve` с ошибкой `initial DERPMap is empty, Headscale requires at least one entry`, если пусты `derp.urls` и выключен `derp.server.enabled`. Всегда проверяйте конфиги в одноразовом контейнере до касания прода:
+
+```bash
+mkdir -p /tmp/hs-chk/{config,data,run}
+cp config.yaml acl.hujson /tmp/hs-chk/config/
+docker run --rm --network none \
+  -v /tmp/hs-chk/config:/etc/headscale \
+  -v /tmp/hs-chk/data:/var/lib/headscale \
+  -v /tmp/hs-chk/run:/var/run/headscale \
+  headscale/headscale:0.29.9 configtest
+```
+
+- Монтируйте `data` в режиме read-write: `configtest` открывает SQLite и создаёт `noise_private.key`.
+- `headscale policy check -f /etc/headscale/acl.hujson` обращается к запущенному серверу; на остановленном добавьте `--bypass-grpc-and-access-database-directly`.
+
+## 2. Безопасное обновление Headscale
+
+- **Не используйте `:latest`.** Обновляйте **строго по одной минорной ветке** (`0.28 → 0.29 → 0.30`).
+- Перед правкой `config.yaml` прочитайте `BREAKING` / `deprecated` / `removed` в Release Notes целевого тега.
+- **Автообновление patch-релизов** (`0.29.8 → 0.29.9`) допустимо только при задержке ≥ 24 ч, `sqlite3 .backup` + `PRAGMA integrity_check`, проверке числа online-пиров через 20–30 с и автооткате.
+- **Стоп-гейт на `0.30.x`:** в `0.30` переписан CLI (`configtest` → `check all`, `health` → `debug health`), удалён gRPC и миграция БД необратима — не обновляйтесь туда автоматически.
+
+## 3. Проверка DERP / STUN и метрик Prometheus
+
+- Внешние проверки: `curl -fsS -o /dev/null -w '%{http_code}\n' https://hs.example.com/derp/probe` → `200`; обычный `GET /derp` → `426` (норма при апгрейде WebSocket); `ss -lunp | grep 3478` на хабе.
+- На клиенте: `tailscale netcheck` показывает ваш регион (`corp`) с задержкой. При `verify_clients: true` неавторизованные пробы не показывают latency — это норма.
+- Счётчики Prometheus на `:9090/metrics`: `http_requests_total{endpoint="GET /derp",status="200"}`.
+
+## 4. Эксплуатация Headplane `0.8.3`
+
+- Держите порт `3000` единым в трёх местах: `server.port`, healthcheck (`/admin/healthz`) и upstream прокси (`http://headplane:3000`).
+- Монтируйте `/var/lib/headplane` постоянно; оставляйте `integration.docker.enabled: false` (без `/var/run/docker.sock`).
+- Для корпоративного УЦ передавайте `NODE_EXTRA_CA_CERTS` вместо пересборки образа.
+- API-ключи истекают (по умолчанию `90d`). Перевыпускайте через `hs apikeys create --expiration 90d`.
+- **Приоритет правил Traefik:** `file` provider побеждает Docker labels; при `TRAEFIK DEFAULT CERT` проверьте старые labels и имя certResolver.
+
+## 5. Аудит и обновление флота клиентов
+
+- Headscale **не** распространяет версии клиентов (`TailscaleVersion` в `tailscale status --json` пуст). Опрашивайте хосты напрямую.
+- Держите все клиенты на **stable** (чётные миноры). Unstable-ветка рискует сломать совместимость протокола управления.
+- На Ubuntu/Debian при `apt-get install --only-upgrade tailscale` задавайте `DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a` (и `dpkg --configure -a` после прерванного apt).
+- **Предупреждение для Windows по SSH:** не запускайте `tailscale update --yes` по SSH на Windows-хосте, где `sshd` слушает только Tailscale IP, без out-of-band (RDP/консоль) доступа — MSI останавливает службу и рвёт сессию.
+- Автообновление Linux-клиентов: [references/unattended-upgrades-tailscale.md](references/unattended-upgrades-tailscale.md).
+- Безопасный перенос `subnet-router` без потери LAN: [references/subnet-router-migration.md](references/subnet-router-migration.md).

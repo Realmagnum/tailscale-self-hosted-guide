@@ -18,6 +18,16 @@ Practical deployment and operations guide for running a self-hosted **Headscale 
 | [AGENTS.md](AGENTS.md) | Operational runbook for AI agents: intake questionnaire, deployment plan format, phased rollout gates, and rollback |
 | [CHANGELOG.md](CHANGELOG.md) | Release and revision history |
 
+## Agent Skills (`skills/`)
+
+Reusable, sanitized skills for AI agents (symlink or copy `skills/*` into `~/.agents/skills/`, `~/.config/opencode/skills/`, or `~/.hermes/skills/`):
+
+| Skill | Scope |
+|---|---|
+| [skills/headscale-deploy](skills/headscale-deploy/SKILL.md) | New rollout from Phase 0 intake and 3-node pilot to multi-site production |
+| [skills/headscale-ops](skills/headscale-ops/SKILL.md) | Hub validation (`0.29.9`), upgrades, DERP/Headplane ops, `unattended-upgrades`, and safe `subnet-router` migration |
+| [skills/tailscale-ops](skills/tailscale-ops/SKILL.md) | Node CLI triage, 4-layer isolation, `serve`/`funnel`, and [tailscale-health.sh](skills/tailscale-ops/scripts/tailscale-health.sh) |
+
 ## Repository Structure
 
 ```text

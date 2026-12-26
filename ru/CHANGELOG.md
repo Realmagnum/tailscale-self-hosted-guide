@@ -2,6 +2,11 @@
 
 🌐 [English version](../CHANGELOG.md) · **Русский**
 
+## v1.2.0 (2026-12-26) — Двуязычный комплект скиллов (`skills/` и `ru/skills/`)
+
+- Добавлены три обезличенных переиспользуемых скилла на английском (`skills/`) и русском (`ru/skills/`): `headscale-deploy`, `headscale-ops` (со справочниками `unattended-upgrades-tailscale.md` и `subnet-router-migration.md`) и `tailscale-ops` (со скриптом `scripts/tailscale-health.sh`).
+- Обновлены `README.md`, `README_RU.md`, `AGENTS.md` и `ru/AGENTS.md` со ссылками на скиллы и инструкцией подключения.
+
 ## v1.1.0 (2026-12-26) — Двуязычная структура EN/RU, `AGENTS.md`, `QUICKSTART.md` и практики эксплуатации
 
 - Репозиторий переведён на симметричную двуязычную структуру: английский — основной в корне (`README.md`, `QUICKSTART.md`, `Headscale.md`, `AGENTS.md`, `CHANGELOG.md`), русский — в `README_RU.md` и `ru/*`.
