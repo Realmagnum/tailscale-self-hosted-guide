@@ -124,7 +124,7 @@ hs users create admin
 
 ## Шаг 3. Конечное устройство (`admin-pc`)
 
-Установите клиент Tailscale (`stable`). На `admin-pc`:
+Установите клиент Tailscale (`stable`) — на Debian/Ubuntu: `curl -fsSL https://tailscale.com/install.sh -o install-tailscale.sh && sudo sh install-tailscale.sh` (ручное подключение apt-репозитория `pkgs.tailscale.com` см. в [Headscale.md](Headscale.md#4-доступ-подключение-узлов-и-политика-grants)). На `admin-pc`:
 
 ```bash
 sudo tailscale up --login-server=https://hs.example.com --hostname=admin-pc
@@ -136,7 +136,7 @@ sudo tailscale up --login-server=https://hs.example.com --hostname=admin-pc
 
 ## Шаг 4. Офисный subnet-router (`office-gw`)
 
-На Linux-шлюзе внутри `10.42.0.0/24`:
+На Linux-шлюзе внутри `10.42.0.0/24` (поднимайте на отдельном минимальном LXC/VM, а не на Docker-хосте с политикой `FORWARD DROP`; в непривилегированном Proxmox LXC пробросьте `/dev/net/tun` по `KB1130` и держите `--accept-routes=false` на самом шлюзе):
 
 ```bash
 cat <<'EOF' | sudo tee /etc/sysctl.d/99-tailscale-forward.conf

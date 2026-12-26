@@ -2,6 +2,12 @@
 
 🌐 [English version](../CHANGELOG.md) · **Русский**
 
+## v1.2.1 (2026-12-26) — Мультитенантность/Ownscale, ссылки на проекты и гайд по Linux/LXC subnet-router
+
+- Добавлен обзор мультитенантности (`Users` / ранее `Namespaces` против отдельных инстансов Headscale и [Ownscale](https://ownscale.net/)) в `Headscale.md`, `ru/Headscale.md`, `AGENTS.md` и `ru/AGENTS.md`.
+- В `README.md` и `README_RU.md` добавлена таблица **Проекты экосистемы** (ссылки и роли Tailscale, Headscale, Headplane, Ownscale).
+- Добавлена пошаговая установка клиента Tailscale на Debian/Ubuntu (`pkgs.tailscale.com` + `install.sh`) и разбор изоляции/граблей Linux/Proxmox LXC/Docker `subnet-router` (`FORWARD DROP`, `ufw`/`firewalld`, `TS_DEBUG_FIREWALL_MODE`, проброс `/dev/net/tun` по `KB1130`, `--accept-routes=false` внутри анонсируемой LAN, `ts-forward`/`ts-input`, `ip_forward=0` в LXC) в `Headscale.md`, `QUICKSTART.md` и `tailscale-ops` (EN и RU).
+
 ## v1.2.0 (2026-12-26) — Двуязычный комплект скиллов и усиление эксплуатации
 
 - Добавлены три обезличенных переиспользуемых скилла на английском (`skills/`) и русском (`ru/skills/`): `headscale-deploy`, `headscale-ops` (со справочниками `unattended-upgrades-tailscale.md`, `subnet-router-migration.md` и скриптом `scripts/headscale-node-probe.py`) и `tailscale-ops` (со скриптом `scripts/tailscale-health.sh`).

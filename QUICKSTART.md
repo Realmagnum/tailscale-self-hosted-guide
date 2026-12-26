@@ -124,7 +124,7 @@ Validate and reload: `hs policy check -f /etc/headscale/acl.hujson && docker com
 
 ## Step 3. Endpoint (`admin-pc`)
 
-Install the Tailscale client (`stable`). On `admin-pc`:
+Install the Tailscale client (`stable`) — on Debian/Ubuntu: `curl -fsSL https://tailscale.com/install.sh -o install-tailscale.sh && sudo sh install-tailscale.sh` (see [Headscale.md](Headscale.md#4-access-node-enrollment--grants-policy) for explicit `pkgs.tailscale.com` apt repo setup). On `admin-pc`:
 
 ```bash
 sudo tailscale up --login-server=https://hs.example.com --hostname=admin-pc
@@ -136,7 +136,7 @@ Approve registration on the hub using `AUTH_ID` from the printed URL: `hs auth r
 
 ## Step 4. Office Subnet Router (`office-gw`)
 
-On the Linux gateway inside `10.42.0.0/24`:
+On the Linux gateway inside `10.42.0.0/24` (use a dedicated minimal LXC/VM, not a Docker host whose `FORWARD DROP` policy blocks transit; on unprivileged Proxmox LXC pass `/dev/net/tun` per `KB1130`, and keep `--accept-routes=false` on the gateway itself):
 
 ```bash
 cat <<'EOF' | sudo tee /etc/sysctl.d/99-tailscale-forward.conf

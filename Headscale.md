@@ -363,6 +363,19 @@ docker compose -f /opt/headscale/compose.yaml kill -s HUP headscale
 
 Install the Tailscale client (strictly **stable** channel, even minor versions). On Linux, enable the service: `sudo systemctl enable --now tailscaled`.
 
+```bash
+# Debian / Ubuntu — explicit stable apt repository (recommended for servers)
+. /etc/os-release
+curl -fsSL "https://pkgs.tailscale.com/stable/${ID}/${VERSION_CODENAME}.noarmor.gpg" \
+  | sudo tee /usr/share/keyrings/tailscale-archive-keyring.gpg >/dev/null
+curl -fsSL "https://pkgs.tailscale.com/stable/${ID}/${VERSION_CODENAME}.tailscale-keyring.list" \
+  | sudo tee /etc/apt/sources.list.d/tailscale.list >/dev/null
+sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get install -y tailscale
+sudo systemctl enable --now tailscaled
+# Alternative: inspect and run the official installer:
+# curl -fsSL https://tailscale.com/install.sh -o install-tailscale.sh && less install-tailscale.sh && sudo sh install-tailscale.sh
+```
+
 **Method A: Pre-auth key (for servers and automation)**
 
 ```bash
@@ -539,6 +552,12 @@ By default, the gateway performs SNAT: LAN devices see traffic coming from the g
   sudo iptables -t mangle -A FORWARD -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu
   ```
 - **Asymmetric routing without SNAT (`--snat-subnet-routes=false`):** add static routes on the office's primary router for `100.64.0.0/10` and remote LANs pointing to the subnet router's LAN IP. On multi-homed Linux gateways, set loose RPF (`net.ipv4.conf.all.rp_filter = 2`) so return packets are not dropped.
+- **Dedicated clean LXC/VM (avoid Docker hosts and hypervisors):** Docker sets the `FORWARD` chain policy to `DROP` (blocking `tailscale0 ↔ LAN` transit unless explicitly opened in `DOCKER-USER`) and mixes legacy `iptables` with distro `nftables`. If netfilter backends conflict, set `TS_DEBUG_FIREWALL_MODE=auto|iptables|nftables` in `/etc/default/tailscaled`. Isolating the gateway in its own minimal LXC/VM avoids firewall conflicts, prevents app/Docker restarts from severing LAN access, and simplifies hypervisor migration.
+- **Host firewalls (`ufw` / `firewalld`):** even with `net.ipv4.ip_forward=1`, `ufw` blocks transit when `DEFAULT_FORWARD_POLICY="DROP"` in `/etc/default/ufw`, and `firewalld` needs `firewall-cmd --permanent --add-masquerade`.
+- **Unprivileged Proxmox LXC (Tailscale KB1130):** pass through `/dev/net/tun` in `/etc/pve/lxc/<CTID>.conf` (`lxc.cgroup2.devices.allow: c 10:200 rwm` and `lxc.mount.entry: /dev/net/tun dev/net/tun none bind,create=file`, or `pct set <CTID> --dev0 /dev/net/tun --features nesting=1`). Never use `--tun=userspace-networking` for a subnet router — it cannot manage kernel routing cleanly and cuts throughput.
+- **Never enable `--accept-routes=true` inside the advertised LAN:** Linux defaults to `--accept-routes=false` to avoid loops. Enabling it on the `subnet-router` itself or on Linux hosts physically inside `10.42.0.0/24` causes policy table `table 52` (`ip route show table 52`) to hijack local LAN traffic.
+- **`ts-forward` / `ts-input` trap on tailnet-enrolled LAN hosts:** if a Linux/Docker host in the LAN also runs its own Tailscale client, reaching its LAN IP through the subnet router fails because return packets to `100.64.0.0/10` enter `tailscale0` and are dropped by `ts-forward` (and `ts-input` drops `100.64.0.0/10` sources arriving on non-`tailscale0` interfaces when `netfilter-mode=on`). Connect to tailnet-enrolled hosts via their Tailscale IP (`100.64.x.x`) directly; use the subnet router for devices without Tailscale.
+- **Persist `ip_forward=1` & `--stateful-filtering`:** if `net.ipv4.ip_forward=0` on the LXC/router, LAN traffic and split-DNS targeting a LAN resolver fail silently even when the route is approved (rebooting the LXC does not fix it — persist in `/etc/sysctl.d/99-tailscale-forward.conf`). Keep `--stateful-filtering=false` (default) unless intentionally dropping unsolicited inbound tailnet flows.
 
 For high availability, deploy a second gateway in the same branch advertising `10.42.0.0/24` (with `--accept-routes=false` on both gateways). Headscale 0.29.9's built-in HA probing (`node.routes.ha`, 10s interval, 5s timeout) fails over automatically.
 
@@ -795,6 +814,8 @@ Quick recovery commands:
 | `tailscale up --login-server=...` prints no registration URL or reconnects to Tailscale SaaS | `tailscale status` (still logged into old tailnet) | Run `sudo tailscale logout`, then `sudo tailscale up --login-server=https://hs.example.com --reset` |
 | Client rejected due to version (`0.29.6+` requires `≥ v1.80.0`, `0.30.x` requires `≥ v1.86.0`) | `tailscale version` on client and Headscale logs | Upgrade the client to current `stable` (`≥ 1.104.4`) |
 | `database is locked` in Headscale logs | `lsof /opt/headscale/data/db.sqlite` for external readers/backup scripts | Stop direct reads on `db.sqlite`; always use `sqlite3 ... ".backup ..."` for backups |
+| LAN IP of a Linux/Docker host unreachable via subnet router while neighbor LAN IPs work | Check if that host runs its own Tailscale client (`tailscale status`); inspect `ts-forward`/`ts-input` | Access tailnet-enrolled hosts directly by their Tailscale IP (`100.64.x.x`), not via LAN IP through the subnet router |
+| `tailscaled` fails in Proxmox LXC or subnet router drops all forwarded traffic | `/dev/net/tun`, `sysctl net.ipv4.ip_forward`, `iptables -L FORWARD -nv`, `/etc/default/ufw`, `ip route show table 52` | Pass `/dev/net/tun` into LXC, move `subnet-router` off Docker hosts to a clean LXC/VM, persist `ip_forward=1`, align `ufw`/`firewalld`/`TS_DEBUG_FIREWALL_MODE`, keep `--accept-routes=false` inside the advertised LAN |
 | Headplane unreachable or shows no nodes | Port `3000` in config/Traefik/healthcheck, API key expiry (`hs apikeys list`) | Sync port `3000`, set `/admin` router priority higher, reissue API key |
 
 ---
@@ -802,6 +823,6 @@ Quick recovery commands:
 ## 11. References
 
 - Headscale: [Requirements](https://headscale.net/stable/setup/requirements/), [Upgrade](https://headscale.net/stable/setup/upgrade/), [DNS](https://headscale.net/stable/ref/dns/), [DERP](https://headscale.net/stable/ref/derp/), [Policy](https://headscale.net/stable/ref/policy/), [Routes](https://headscale.net/stable/ref/routes/), [FAQ](https://headscale.net/stable/about/faq/).
-- Tailscale: [Security Bulletins](https://tailscale.com/security-bulletins), [Grants](https://tailscale.com/docs/features/access-control/grants).
+- Tailscale: [Security Bulletins](https://tailscale.com/security-bulletins), [Grants](https://tailscale.com/docs/features/access-control/grants), [Subnet routers](https://tailscale.com/kb/1019/subnets), [Unprivileged LXC](https://tailscale.com/kb/1130/lxc-unprivileged).
 - Headplane: [Configuration](https://headplane.net/configuration/).
 - Ownscale: [Documentation](https://ownscale.net/docs/), [Limitations](https://ownscale.net/docs/reference/limitations/).

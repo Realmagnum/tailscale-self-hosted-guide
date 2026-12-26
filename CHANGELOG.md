@@ -2,6 +2,12 @@
 
 🌐 **English** · [Русская версия](ru/CHANGELOG.md)
 
+## v1.2.1 (2026-12-26) — Multi-Tenancy/Ownscale, Ecosystem Links & Linux/LXC Subnet-Router Guide
+
+- Added multi-tenancy overview (`Users` / legacy `Namespaces` vs. separate Headscale instances vs. [Ownscale](https://ownscale.net/)) in `Headscale.md`, `ru/Headscale.md`, `AGENTS.md`, and `ru/AGENTS.md`.
+- Added **Ecosystem & Projects** table (Tailscale, Headscale, Headplane, Ownscale links and roles) to `README.md` and `README_RU.md`.
+- Added step-by-step Debian/Ubuntu Tailscale client installation (`pkgs.tailscale.com` + `install.sh`) and Linux/Proxmox LXC/Docker `subnet-router` isolation & troubleshooting (`FORWARD DROP`, `ufw`/`firewalld`, `TS_DEBUG_FIREWALL_MODE`, `/dev/net/tun` per `KB1130`, `--accept-routes=false` inside advertised LAN, `ts-forward`/`ts-input`, `ip_forward=0` in LXC) across `Headscale.md`, `QUICKSTART.md`, and `tailscale-ops` (EN & RU).
+
 ## v1.2.0 (2026-12-26) — Bilingual AI Agent Skills & Operational Hardening
 
 - Added three sanitized, reusable AI-agent skills in both English (`skills/`) and Russian (`ru/skills/`): `headscale-deploy`, `headscale-ops` (with `unattended-upgrades-tailscale.md`, `subnet-router-migration.md`, and `scripts/headscale-node-probe.py`), and `tailscale-ops` (with `scripts/tailscale-health.sh`).
