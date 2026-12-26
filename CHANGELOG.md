@@ -13,6 +13,8 @@
 - Обновлена конфигурация `Headplane 0.8.3` (убран удалённый `config_strict`, добавлены `base_path`, `base_url`, `cookie_secret`, `data_path`, отключён `docker.sock`).
 - Добавлены актуальные практики эксплуатации: отказ от встроенного Tailscale SSH (`TS-2026-009`, `TS-2026-014..017`), предупреждение о Docker vs UFW, канарейка data plane (`tailscale ping --tsmp`), предупреждение о breaking-изменениях `0.30.x`.
 - Дополнен раздел диагностики по опыту реальных инцидентов: лестница локализации (`disco → --icmp → ping -4/-6 → порт`), команды `tailscale debug restun` и `force-prefer-derp`, специфика `grants` для тегированных узлов, Windows Firewall, предпочтение IPv6 `AAAA` в Windows и конфликты с соседними оверлеями.
+- Проведена изолированная живая верификация конфигов, политик, `/health`, `/derp/probe`, `SIGHUP` и `sqlite3 .backup` на `headscale/headscale:0.29.9` и `tailscale --help`.
+- Зафиксирована матрица актуальности версий (`Headscale 0.29.x`, `Tailscale stable`, `Headplane 0.8.x`, `AdGuard Home v0.107.x`), добавлена стратегия обновлений по компонентам и подробный разбор нюансов будущего перехода на `Headscale 0.30.x` (по данным `v0.30.0-beta.1`).
 
 ## 2026-12-25 — добавлена вторая, независимая версия
 
