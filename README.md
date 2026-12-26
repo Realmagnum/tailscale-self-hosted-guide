@@ -1,20 +1,45 @@
-# Headscale + Tailscale: единая частная сеть
+# Self-Hosted Tailscale on Headscale
 
-[Открыть руководство](Headscale.md)
+[![Languages: EN | RU](https://img.shields.io/badge/Languages-English_%7C_%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-blue.svg)](README_RU.md)
+[![Headscale: 0.29.x](https://img.shields.io/badge/Headscale-0.29.9-green.svg)](Headscale.md)
+[![Headplane: 0.8.x](https://img.shields.io/badge/Headplane-0.8.3-green.svg)](Headscale.md)
+[![Tailscale: stable](https://img.shields.io/badge/Tailscale-stable-blue.svg)](Headscale.md)
 
-Пошаговое практическое руководство для системных администраторов: от запуска собственного control plane и встроенного DERP до публикации внутренних сервисов на своём поддомене, подключения филиалов, информационной безопасности и диагностики.
+🌐 **English** · [Русская версия](README_RU.md)
 
-**Целевые версии:** `Headscale 0.29.x` (проверено на `0.29.9`; нюансы перехода на `0.30.x` разобраны отдельно), `Tailscale (stable, ≥ 1.104.4)`, `Caddy` / `Traefik`, опционально `Headplane 0.8.3` и `AdGuard Home v0.107.79`.
+Practical deployment and operations guide for running a self-hosted **Headscale + Tailscale** private network across offices, data centers, and remote workstations — with internal HTTPS services on your own subdomain, embedded or multi-region DERP relays, subnet routing, security hardening, and AI-agent automation.
 
-## Состав руководства
+## Documents
 
-- **Архитектура и правило трёх доменов:** разделение `hs.`, `ts.` и `intra.`, схема control plane / data plane / DNS, два сценария топологии (раздельный по FAQ и компактный all-in-one на одном VPS).
-- **Развёртывание:** готовый `config.yaml` для `0.29.9`, `compose.yaml` (Caddy и Traefik), встроенный DERP + STUN.
-- **Узлы и политика доступа:** `grants`, `tagOwners`, личные и тегированные узлы, `preauthkeys` и интерактивная регистрация.
-- **Внутренний DNS:** `extra_records` / `extra_records_path` и split-DNS через AdGuard Home.
-- **Филиалы и выход в интернет:** `subnet-router` (включая HA) и `exit-node`.
-- **Безопасность, эксплуатация и диагностика:** Security Gate, обновления, консистентные бэкапы SQLite, канарейка data plane (`tailscale ping --tsmp`) и таблица Troubleshooting.
+| Document | Purpose |
+|---|---|
+| [QUICKSTART.md](QUICKSTART.md) | 30–60 min baseline blueprint: 1 hub VPS + 1 endpoint + 1 office subnet router |
+| [Headscale.md](Headscale.md) | Full deployment, DNS, subnet/exit routing, Headplane, security, upgrades (`0.29.x` → `0.30.x`), and troubleshooting |
+| [AGENTS.md](AGENTS.md) | Operational runbook for AI agents: intake questionnaire, deployment plan format, phased rollout gates, and rollback |
+| [CHANGELOG.md](CHANGELOG.md) | Release and revision history |
 
-> Все домены, IP-адреса и подсети в примерах условные (`example.com`, `203.0.113.10`, `10.42.0.0/24`). Перед вводом в эксплуатацию замените их на свои значения и проверьте настройки на пилотных узлах.
+## Repository Structure
 
-История изменений и исправлений — в [CHANGELOG.md](CHANGELOG.md).
+```text
+tailscale-self-hosted-guide/
+├── README.md          # English (primary)
+├── README_RU.md       # Russian
+├── QUICKSTART.md      # 3-node baseline rollout plan (EN)
+├── Headscale.md       # Full deployment & operations guide (EN)
+├── AGENTS.md          # AI-agent automation runbook (EN)
+├── CHANGELOG.md       # Changelog (EN)
+└── ru/
+    ├── QUICKSTART.md  # 3-node baseline rollout plan (RU)
+    ├── Headscale.md   # Full deployment & operations guide (RU)
+    ├── AGENTS.md      # AI-agent automation runbook (RU)
+    └── CHANGELOG.md   # Changelog (RU)
+```
+
+## Target Versions
+
+- **Headscale:** `0.29.x` (verified on `0.29.9`; `0.30.x` migration notes included)
+- **Tailscale clients:** `stable` (`≥ 1.104.4`)
+- **Reverse proxy:** `Caddy` or `Traefik`
+- **Optional:** `Headplane 0.8.3`, `AdGuard Home v0.107.79`
+
+> All domains, IP addresses, and subnets in examples (`example.com`, `203.0.113.10`, `10.42.0.0/24`) are placeholders. Replace them with your own values and validate on pilot nodes before production rollout.
