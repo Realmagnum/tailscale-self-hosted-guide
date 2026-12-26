@@ -79,6 +79,16 @@ Separate zones from day one so an internal DNS outage never breaks the control p
 2. **Services & Branches:** publish services on `intra.example.com`, connect office subnets via subnet routers, optionally add Headplane and exit nodes.
 3. **Operations:** automated backups, data-plane monitoring, eliminating single points of failure (SPOFs).
 
+### Multi-Tenancy, Users (Namespaces), and Ownscale
+
+- **One Headscale instance = one tailnet:** By design (see Headscale FAQ), a single Headscale instance manages one tailnet: one shared `100.64.0.0/10` IP space, one MagicDNS `base_domain`, one policy file (`acl.hujson`), and one database.
+- **Users (formerly *Namespaces*, "multi-user" mode) ≠ true multi-tenancy:** Earlier Headscale releases called this entity **Namespaces**; in `0.29.x` it is named **Users** (`headscale users create`). Creating multiple users (`team-a`, `team-b`, `infra`) separates devices logically **inside one tailnet** and lets you isolate traffic between them via `grants` in `acl.hujson`. It is **not full multi-tenancy**: all users still share the same IP range, MagicDNS suffix, DNS settings, DERP map, and a single policy file, with no per-tenant admin console or separate database.
+- **Options when true multi-tenancy is required (isolated tailnets for independent teams or clients):**
+  - **Separate Headscale instances:** run one Headscale container + SQLite DB + subdomain (`hs-client-a.example.com`, `hs-client-b.example.com`) per tenant behind a shared Caddy/Traefik reverse proxy. Gives full control over `config.yaml`, embedded DERP, and Headscale API/Headplane.
+  - **[Ownscale](https://ownscale.net/) (`BSD-3-Clause`, early `v0.1.x`):** an open-source self-hosted coordination server and web console built on top of Headscale specifically to host **multiple isolated organizations (tailnets) on one server**.
+    - *How it works:* runs as two containers (`Caddy` + single `Ownscale` process), serving a web console (`console.<BASE_DOMAIN>`) with SSO/passkeys, **one isolated Headscale instance and SQLite DB per organization** (`<org>.<BASE_DOMAIN>`), built-in HTTP funnels (`<subdomain>-<org>.<CONTENT_DOMAIN>`), and continuous SQLite replication to S3/Azure/FTP.
+    - *Current limitations (`v0.1.16`, Dec 2026):* no embedded DERP server (uses Tailscale DERPs, `ownscale.net`, or your own standalone `derper`); no direct `config.yaml` or Headscale API keys (managed via console / `osa headscale`, no `override_local_dns` toggle, fixed IP ranges and 180-day key expiry); `linux/amd64` images only; RBAC roles (`network_admin`, `it_admin`, `auditor`) currently match `member`; no automatic import from an existing Headscale instance (nodes re-enroll, policy is pasted manually); one organization per account; changing DNS/auth settings restarts that organization's Headscale instance.
+
 ---
 
 ## 2. Infrastructure Preparation
@@ -794,3 +804,4 @@ Quick recovery commands:
 - Headscale: [Requirements](https://headscale.net/stable/setup/requirements/), [Upgrade](https://headscale.net/stable/setup/upgrade/), [DNS](https://headscale.net/stable/ref/dns/), [DERP](https://headscale.net/stable/ref/derp/), [Policy](https://headscale.net/stable/ref/policy/), [Routes](https://headscale.net/stable/ref/routes/), [FAQ](https://headscale.net/stable/about/faq/).
 - Tailscale: [Security Bulletins](https://tailscale.com/security-bulletins), [Grants](https://tailscale.com/docs/features/access-control/grants).
 - Headplane: [Configuration](https://headplane.net/configuration/).
+- Ownscale: [Documentation](https://ownscale.net/docs/), [Limitations](https://ownscale.net/docs/reference/limitations/).

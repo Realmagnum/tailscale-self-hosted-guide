@@ -79,6 +79,16 @@
 2. **Сервисы и филиалы:** публикация сервисов на `intra.example.com`, подключение офисных подсетей через subnet-router, при необходимости — Headplane и exit-node.
 3. **Эксплуатация:** автоматические бэкапы, мониторинг data plane, устранение единых точек отказа (SPOF).
 
+### Мультитенантность, Users (Namespaces) и Ownscale
+
+- **Один инстанс Headscale = один tailnet:** По архитектуре (см. FAQ Headscale) один инстанс управляет одной сетью: общим адресным пространством `100.64.0.0/10`, одним доменом MagicDNS (`base_domain`), одним файлом политики (`acl.hujson`) и одной базой данных.
+- **Users (ранее *Namespaces*, режим «multi-user») ≠ полноценная мультитенантность:** В ранних версиях Headscale эта сущность называлась **Namespaces**, в `0.29.x` — **Users** (`headscale users create`). Несколько пользователей (`team-a`, `team-b`, `infra`) позволяют логически разделить устройства **внутри одного tailnet** и разграничить трафик между ними через `grants` в `acl.hujson`. Но полноценной мультитенантности здесь нет: все пользователи делят общий диапазон IP, суффикс MagicDNS, настройки DNS, карту DERP и единый файл политики, без изолированной админки и отдельной БД на тенанта.
+- **Варианты для настоящей мультитенантности (изолированные tailnet для разных команд или клиентов):**
+  - **Отдельные инстансы Headscale:** по одному контейнеру Headscale + БД SQLite + поддомену (`hs-client-a.example.com`, `hs-client-b.example.com`) на каждого тенанта за общим прокси Caddy/Traefik. Сохраняет полный контроль над `config.yaml`, встроенным DERP и API Headscale / Headplane.
+  - **[Ownscale](https://ownscale.net/) (`BSD-3-Clause`, ранняя ветка `v0.1.x`):** open-source сервер координации и веб-консоль поверх Headscale для запуска **множества изолированных организаций (tailnet) на одном сервере**.
+    - *Как устроен:* два контейнера (`Caddy` + один процесс `Ownscale`), которые обслуживают веб-консоль (`console.<BASE_DOMAIN>`) с SSO/passkeys, **отдельный инстанс Headscale и БД SQLite на каждую организацию** (`<org>.<BASE_DOMAIN>`), встроенные HTTP-туннели (`<subdomain>-<org>.<CONTENT_DOMAIN>`) и непрерывную репликацию SQLite в S3/Azure/FTP.
+    - *Ограничения (`v0.1.16`, декабрь 2026):* нет встроенного DERP (используются DERP Tailscale, `ownscale.net` или свой отдельный `derper`); нет прямого `config.yaml` и API-ключей Headscale (настройки через консоль / `osa headscale`, нет `override_local_dns`, фиксированы диапазоны IP и срок ключей 180 дней); образы только `linux/amd64`; роли RBAC (`network_admin`, `it_admin`, `auditor`) пока равны `member`; нет автоимпорта из существующего Headscale (узлы перерегистрируются, политика переносится вручную); один аккаунт — одна организация; смена настроек DNS/аутентификации перезапускает инстанс Headscale этой организации.
+
 ---
 
 ## 2. Подготовка инфраструктуры
@@ -794,3 +804,4 @@ regions:
 - Headscale: [требования](https://headscale.net/stable/setup/requirements/), [обновление](https://headscale.net/stable/setup/upgrade/), [DNS](https://headscale.net/stable/ref/dns/), [DERP](https://headscale.net/stable/ref/derp/), [политики](https://headscale.net/stable/ref/policy/), [маршруты](https://headscale.net/stable/ref/routes/), [FAQ](https://headscale.net/stable/about/faq/).
 - Tailscale: [бюллетени безопасности](https://tailscale.com/security-bulletins), [Grants](https://tailscale.com/docs/features/access-control/grants).
 - Headplane: [документация и конфигурация](https://headplane.net/configuration/).
+- Ownscale: [документация](https://ownscale.net/docs/), [ограничения](https://ownscale.net/docs/reference/limitations/).

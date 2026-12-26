@@ -32,6 +32,7 @@ Collect answers to all sections before generating a deployment plan:
 - How many sites/branches need to be connected?
 - How many static servers vs. roaming laptops/phones? *(At `~80+` roaming nodes, budget extra hub CPU for `netmap` recalculations.)*
 - Hub topology: **split** (recommended per Headscale FAQ: hub outside tailnet) or **all-in-one** (single VPS with `--accept-dns=false`, no `subnet-router`/`exit-node`)?
+- Single organization (one tailnet) or strict multi-tenancy across independent organizations/clients? *(Headscale `Users` — legacy `Namespaces` — only segment devices inside one tailnet; for isolated tailnets, deploy separate Headscale instances per tenant or evaluate [Ownscale](https://ownscale.net/).)*
 
 ### B. Hub VPS & Reverse Proxy
 - Provider, OS/kernel, public IPv4, working IPv6?
