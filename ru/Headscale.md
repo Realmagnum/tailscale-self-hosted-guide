@@ -13,7 +13,7 @@
 | Компонент | Целевая ветка | Проверено на | Примечания |
 |---|---|---|---|
 | **Headscale** | `0.29.x` | `0.29.9` | Актуально на декабрь 2026; переход на `0.30.x` требует адаптации CLI и конфига (см. раздел 9) |
-| **Tailscale (клиенты)** | `stable` | `1.106.x` | Не ниже `1.104.4` (фиксы `TS-2026-014..017`); для будущего Headscale `0.30.x` минимум `v1.86.0` |
+| **Tailscale (клиенты)** | `stable` | `1.106.x` | Не ниже `1.104.4` (фиксы `TS-2026-014..017`); Headscale `0.29.6+` отклоняет `< v1.80.0`; для `0.30.x` минимум `v1.86.0` |
 | **Headplane** *(опц.)* | `0.8.x` | `0.8.3` | Полная совместимость с Headscale `0.29.x`, встроенная защита от скомпрометированных CA eMudhra (`0.8.2+`) |
 | **AdGuard Home** *(опц.)* | `v0.107.x` | `v0.107.79` | Используется как split-DNS для `intra.example.com` |
 
@@ -347,6 +347,8 @@ hs policy check -f /etc/headscale/acl.hujson
 docker compose -f /opt/headscale/compose.yaml kill -s HUP headscale
 ```
 
+> **Ограничение OIDC по группам:** Headscale поддерживает вход пользователей через OIDC (Keycloak, Authentik, Entra ID, Google), **но проброс групп OIDC в ACL/grants ещё не реализован** (запланирован на этап `v0.33`). Ведите `groups` в `acl.hujson`.
+
 ### Подключение серверов и клиентов
 
 Установите клиент Tailscale (строго канал **stable**, чётные минорные версии). На Linux включите службу: `sudo systemctl enable --now tailscaled`.
@@ -387,6 +389,13 @@ hs auth register --auth-id <AUTH_ID> --user anna
 hs nodes list
 # На сервере wiki-01 (например, 100.64.0.2):
 tailscale ip -4
+```
+
+**Миграция с Tailscale SaaS:** автоматического переноса базы нет — узлы перерегистрируются с нуля, а политики переносятся в `grants` вручную. Уже подключённый к облачному Tailscale клиент молча игнорирует `--login-server`, пока вы не разлогините его:
+
+```bash
+sudo tailscale logout
+sudo tailscale up --login-server=https://hs.example.com --reset
 ```
 
 ### Проверка пилота с ноутбука
@@ -655,13 +664,29 @@ Headplane (`0.8.3`) даёт веб-консоль для просмотра у�
 
 Критичные данные: каталог `/opt/headscale/config/` (`config.yaml`, `acl.hujson`) и `/opt/headscale/data/` (`db.sqlite`, `noise_private.key`, `derp_server_private.key`). Потеря `noise_private.key` заставит перерегистрировать все узлы сети.
 
-Для консистентного бэкапа SQLite без остановки сервиса используйте `.backup` вместо `cp`:
+Для консистентного бэкапа SQLite без остановки сервиса используйте `.backup` вместо `cp` (прямое чтение или `cp` при записи вызывают ошибку `database is locked` или битый снимок). Шифруйте весь архив — вместе со снимком SQLite — через `age` и храните локально 14 дней (`/usr/local/sbin/headscale-backup.sh`):
 
 ```bash
-sqlite3 /opt/headscale/data/db.sqlite ".backup '/backup/headscale-$(date +%F).db'"
+#!/bin/sh
+set -eu
+DEST="/var/backups/headscale"
+AGE_PUBKEY="age1YOUR_PUBLIC_KEY_HERE"
+STAMP="$(date +%F-%H%M)"
+TMPDIR="$(mktemp -d)"
+trap 'rm -rf "$TMPDIR"' EXIT
+
+mkdir -p "$DEST"
+sqlite3 /opt/headscale/data/db.sqlite ".backup '$TMPDIR/db.sqlite'"
+tar -czf - \
+  -C "$TMPDIR" db.sqlite \
+  -C /opt/headscale/config config.yaml acl.hujson \
+  -C /opt/headscale/data noise_private.key derp_server_private.key \
+  | age -r "$AGE_PUBKEY" > "$DEST/headscale-$STAMP.tar.gz.age"
+
+find "$DEST" -type f -name 'headscale-*.tar.gz.age' -mtime +14 -delete
 ```
 
-Храните зашифрованные копии вне хаба. При гибели VPS разверните новый сервер, переключите `A`-запись `hs.example.com`, восстановите `config/` и `data/` — узлы переподключатся автоматически.
+Запускайте скрипт каждую ночь через `systemd` timer или `cron`, копируйте зашифрованные архивы вне хаба и проверьте восстановление на тестовой машине. При гибели VPS разверните новый сервер, переключите `A`-запись `hs.example.com`, восстановите `config/` и `data/` — узлы переподключатся автоматически.
 
 ### Мониторинг и устранение SPOF
 
@@ -669,7 +694,7 @@ sqlite3 /opt/headscale/data/db.sqlite ".backup '/backup/headscale-$(date +%F).db
    ```bash
    tailscale ping --tsmp -c 1 --timeout 4s <peer-ip>
    ```
-   Алерты отправляйте в Telegram/ntfy при 2+ провалах подряд.
+   Алерты отправляйте в Telegram/ntfy при 2+ провалах подряд. Если вы не разворачиваете Prometheus (`:9090/metrics`), дополните канарейку скриптом [headscale-node-probe.py](skills/headscale-ops/scripts/headscale-node-probe.py) раз в 5 минут через `systemd` timer: он проверяет `last_seen` узлов `tag:srv` через `headscale nodes list --output json` и шлёт алерт в `ntfy`/webhook *(в `0.30.x` имена полей `-o json` меняются)*.
 2. **Убирайте единые точки отказа в таком порядке:**
    - Второй узел `dns-02` в другой локации и оба IP в `dns.nameservers.split`.
    - Второй `subnet-router` в критичных филиалах.
@@ -757,6 +782,9 @@ regions:
 | В site-to-site без SNAT (`--snat-subnet-routes=false`) нет обратного трафика | Статический маршрут на роутере офиса и `sysctl net.ipv4.conf.all.rp_filter` | Пропишите обратный маршрут через LAN-IP шлюза и задайте `rp_filter = 2` на Linux-шлюзе |
 | Exit-node не выпускает в интернет | `hs nodes list-routes` (`0.0.0.0/0`), `ip_forward=1` на exit-node, `acl.hujson` | Одобрите `0.0.0.0/0` и добавьте правило с `"dst": ["autogroup:internet"]` в `grants` |
 | Headscale не стартует после правки конфига | `docker compose run --rm headscale configtest` | При `override_local_dns: true` задайте `nameservers.global`; при пустом `derp.urls` включите `derp.server.enabled: true` |
+| `tailscale up --login-server=...` не выводит ссылку регистрации или уходит в Tailscale SaaS | `tailscale status` (клиент остался в старом tailnet) | Выполните `sudo tailscale logout`, затем `sudo tailscale up --login-server=https://hs.example.com --reset` |
+| Клиент отклонён из-за версии (`0.29.6+` требует `≥ v1.80.0`, `0.30.x` требует `≥ v1.86.0`) | `tailscale version` на клиенте и логи Headscale | Обновите клиент до актуального `stable` (`≥ 1.104.4`) |
+| Ошибка `database is locked` в логах Headscale | `lsof /opt/headscale/data/db.sqlite` (сторонний скрипт/бэкап) | Уберите прямое чтение `db.sqlite`; снимайте бэкап только через `sqlite3 ... ".backup ..."` |
 | Headplane не открывается или не видит узлы | Порт `3000` в конфиге/Traefik/healthcheck, срок API-ключа (`hs apikeys list`) | Синхронизируйте порт `3000`, задайте приоритет роута `/admin` выше основного, перевыпустите API-ключ |
 
 ---

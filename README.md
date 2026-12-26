@@ -25,7 +25,7 @@ Reusable, sanitized skills for AI agents (symlink or copy `skills/*` into `~/.ag
 | Skill | Scope |
 |---|---|
 | [skills/headscale-deploy](skills/headscale-deploy/SKILL.md) | New rollout from Phase 0 intake and 3-node pilot to multi-site production |
-| [skills/headscale-ops](skills/headscale-ops/SKILL.md) | Hub validation (`0.29.9`), upgrades, DERP/Headplane ops, `unattended-upgrades`, and safe `subnet-router` migration |
+| [skills/headscale-ops](skills/headscale-ops/SKILL.md) | Hub validation (`0.29.9`), upgrades, DERP/Headplane ops, `unattended-upgrades`, `subnet-router` migration, and [headscale-node-probe.py](skills/headscale-ops/scripts/headscale-node-probe.py) |
 | [skills/tailscale-ops](skills/tailscale-ops/SKILL.md) | Node CLI triage, 4-layer isolation, `serve`/`funnel`, and [tailscale-health.sh](skills/tailscale-ops/scripts/tailscale-health.sh) |
 
 ## Repository Structure
@@ -38,17 +38,19 @@ tailscale-self-hosted-guide/
 ├── Headscale.md       # Full deployment & operations guide (EN)
 ├── AGENTS.md          # AI-agent automation runbook (EN)
 ├── CHANGELOG.md       # Changelog (EN)
+├── skills/            # Reusable AI-agent skills (EN)
 └── ru/
     ├── QUICKSTART.md  # 3-node baseline rollout plan (RU)
     ├── Headscale.md   # Full deployment & operations guide (RU)
     ├── AGENTS.md      # AI-agent automation runbook (RU)
-    └── CHANGELOG.md   # Changelog (RU)
+    ├── CHANGELOG.md   # Changelog (RU)
+    └── skills/        # Reusable AI-agent skills (RU)
 ```
 
 ## Target Versions
 
 - **Headscale:** `0.29.x` (verified on `0.29.9`; `0.30.x` migration notes included)
-- **Tailscale clients:** `stable` (`≥ 1.104.4`)
+- **Tailscale clients:** `stable` (`≥ 1.104.4`; protocol floor `v1.80.0` on Headscale `0.29.6+`)
 - **Reverse proxy:** `Caddy` or `Traefik`
 - **Optional:** `Headplane 0.8.3`, `AdGuard Home v0.107.79`
 

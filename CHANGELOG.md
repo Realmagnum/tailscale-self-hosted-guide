@@ -2,9 +2,10 @@
 
 🌐 **English** · [Русская версия](ru/CHANGELOG.md)
 
-## v1.2.0 (2026-12-26) — Bilingual AI Agent Skills (`skills/` & `ru/skills/`)
+## v1.2.0 (2026-12-26) — Bilingual AI Agent Skills & Operational Hardening
 
-- Added three sanitized, reusable AI-agent skills in both English (`skills/`) and Russian (`ru/skills/`): `headscale-deploy`, `headscale-ops` (with `unattended-upgrades-tailscale.md` and `subnet-router-migration.md` references), and `tailscale-ops` (with `scripts/tailscale-health.sh`).
+- Added three sanitized, reusable AI-agent skills in both English (`skills/`) and Russian (`ru/skills/`): `headscale-deploy`, `headscale-ops` (with `unattended-upgrades-tailscale.md`, `subnet-router-migration.md`, and `scripts/headscale-node-probe.py`), and `tailscale-ops` (with `scripts/tailscale-health.sh`).
+- Enriched `Headscale.md`, `ru/Headscale.md`, and skills with operational hardening: encrypted `age` backup script with 14-day retention (`sqlite3 .backup` + `config/` + private keys), `v1.80.0` client minimum enforced by `Headscale 0.29.6+`, Tailscale SaaS migration (`tailscale logout` + `--reset`), OIDC groups `v0.33` caveat, `database is locked` troubleshooting, and zero-Prometheus `headscale-node-probe.py` liveness probe.
 - Updated `README.md`, `README_RU.md`, `AGENTS.md`, and `ru/AGENTS.md` with skill references and installation paths.
 
 ## v1.1.0 (2026-12-26) — Bilingual EN/RU Structure, `AGENTS.md`, `QUICKSTART.md` & Production Practices

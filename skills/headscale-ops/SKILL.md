@@ -51,7 +51,13 @@ docker run --rm --network none \
 
 - Headscale does **not** propagate client versions (`TailscaleVersion` is empty in `tailscale status --json`). Query hosts directly.
 - Keep all clients on **stable** (even minor versions). Unstable tracks risk control-protocol mismatches and remote lockouts.
+- **Hard client floor:** Headscale `0.29.6+` rejects Tailscale clients older than `v1.80.0` (`v1.86.0` for `0.30.x`). Also note OIDC groups for ACLs/grants are not implemented yet (`v0.33` milestone) — keep `groups` in `acl.hujson`.
 - On Ubuntu/Debian, set `DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a` during `apt-get install --only-upgrade tailscale` (and `dpkg --configure -a` if a prior run was interrupted).
 - **Windows SSH warning:** never run `tailscale update --yes` over SSH on a Windows host whose `sshd` is bound only to the Tailscale IP without out-of-band (RDP/console) access — the MSI stops the service and cuts the session.
 - Automated Linux updates: see [references/unattended-upgrades-tailscale.md](references/unattended-upgrades-tailscale.md).
 - Moving a subnet router without losing LAN access: see [references/subnet-router-migration.md](references/subnet-router-migration.md).
+
+## 6. Backups & Control-Plane Probe
+
+- Always back up SQLite with `sqlite3 ... ".backup ..."` (never `cp` or direct reads, which cause `database is locked`), bundle with `config/` + `noise_private.key` + `derp_server_private.key`, encrypt with `age`, rotate (`14d`), and store off-host.
+- For zero-Prometheus `last_seen` alerts on `tag:srv` nodes via a 5-minute `systemd` timer, use [scripts/headscale-node-probe.py](scripts/headscale-node-probe.py) *(re-verify `-o json` field names after upgrading to `0.30.x`)*.

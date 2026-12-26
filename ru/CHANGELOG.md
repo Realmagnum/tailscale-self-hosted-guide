@@ -2,9 +2,10 @@
 
 🌐 [English version](../CHANGELOG.md) · **Русский**
 
-## v1.2.0 (2026-12-26) — Двуязычный комплект скиллов (`skills/` и `ru/skills/`)
+## v1.2.0 (2026-12-26) — Двуязычный комплект скиллов и усиление эксплуатации
 
-- Добавлены три обезличенных переиспользуемых скилла на английском (`skills/`) и русском (`ru/skills/`): `headscale-deploy`, `headscale-ops` (со справочниками `unattended-upgrades-tailscale.md` и `subnet-router-migration.md`) и `tailscale-ops` (со скриптом `scripts/tailscale-health.sh`).
+- Добавлены три обезличенных переиспользуемых скилла на английском (`skills/`) и русском (`ru/skills/`): `headscale-deploy`, `headscale-ops` (со справочниками `unattended-upgrades-tailscale.md`, `subnet-router-migration.md` и скриптом `scripts/headscale-node-probe.py`) и `tailscale-ops` (со скриптом `scripts/tailscale-health.sh`).
+- Руководство (`Headscale.md`, `ru/Headscale.md`) и скиллы дополнены: скриптом шифрованного бэкапа через `age` с ротацией 14 дней (`sqlite3 .backup` + `config/` + ключи), порогом клиента `v1.80.0` для `Headscale 0.29.6+`, миграцией с Tailscale SaaS (`tailscale logout` + `--reset`), оговоркой по группам OIDC (`v0.33`), строкой `database is locked` в Troubleshooting и пробой живости `headscale-node-probe.py` без Prometheus.
 - Обновлены `README.md`, `README_RU.md`, `AGENTS.md` и `ru/AGENTS.md` со ссылками на скиллы и инструкцией подключения.
 
 ## v1.1.0 (2026-12-26) — Двуязычная структура EN/RU, `AGENTS.md`, `QUICKSTART.md` и практики эксплуатации

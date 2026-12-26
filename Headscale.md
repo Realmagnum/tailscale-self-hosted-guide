@@ -13,7 +13,7 @@ Goal: connect servers across data centers, office subnets, and employee workstat
 | Component | Target Branch | Verified On | Notes |
 |---|---|---|---|
 | **Headscale** | `0.29.x` | `0.29.9` | Current as of Dec 2026; upgrading to `0.30.x` requires CLI and config changes (see Section 9) |
-| **Tailscale (clients)** | `stable` | `1.106.x` | Minimum `1.104.4` (`TS-2026-014..017` fixes); minimum `v1.86.0` for future Headscale `0.30.x` |
+| **Tailscale (clients)** | `stable` | `1.106.x` | Minimum `1.104.4` (`TS-2026-014..017` fixes); Headscale `0.29.6+` rejects `< v1.80.0`; `0.30.x` requires `≥ v1.86.0` |
 | **Headplane** *(opt.)* | `0.8.x` | `0.8.3` | Full `0.29.x` compatibility, built-in protection against compromised eMudhra CAs (`0.8.2+`) |
 | **AdGuard Home** *(opt.)* | `v0.107.x` | `v0.107.79` | Used as split-DNS for `intra.example.com` |
 
@@ -347,6 +347,8 @@ hs policy check -f /etc/headscale/acl.hujson
 docker compose -f /opt/headscale/compose.yaml kill -s HUP headscale
 ```
 
+> **OIDC groups caveat:** Headscale supports user authentication via OIDC (Keycloak, Authentik, Entra ID, Google), **but OIDC groups for ACLs/grants are not implemented yet** (planned for the `v0.33` milestone). Keep `groups` defined in `acl.hujson`.
+
 ### Enrolling Servers & Clients
 
 Install the Tailscale client (strictly **stable** channel, even minor versions). On Linux, enable the service: `sudo systemctl enable --now tailscaled`.
@@ -387,6 +389,13 @@ Check registered nodes and assigned IPs:
 hs nodes list
 # On server wiki-01 (e.g., 100.64.0.2):
 tailscale ip -4
+```
+
+**Migrating from Tailscale SaaS:** there is no automatic database migration — nodes re-enroll from scratch and policies are ported manually to `grants`. An already-authenticated client silently ignores `--login-server` until you log it out first:
+
+```bash
+sudo tailscale logout
+sudo tailscale up --login-server=https://hs.example.com --reset
 ```
 
 ### Pilot Verification from Laptop
@@ -655,13 +664,29 @@ Headplane (`0.8.3`) provides a web console for nodes, keys, and routes.
 
 Critical files: `/opt/headscale/config/` (`config.yaml`, `acl.hujson`) and `/opt/headscale/data/` (`db.sqlite`, `noise_private.key`, `derp_server_private.key`). Losing `noise_private.key` forces re-registering every node.
 
-For a consistent live SQLite backup, use `.backup` instead of `cp`:
+For a consistent live SQLite backup, use `.backup` instead of `cp` (direct file reads or `cp` during writes can cause `database is locked` or corrupt snapshots). Encrypt the entire bundle — including the SQLite snapshot — with `age` and keep 14 days of local retention (`/usr/local/sbin/headscale-backup.sh`):
 
 ```bash
-sqlite3 /opt/headscale/data/db.sqlite ".backup '/backup/headscale-$(date +%F).db'"
+#!/bin/sh
+set -eu
+DEST="/var/backups/headscale"
+AGE_PUBKEY="age1YOUR_PUBLIC_KEY_HERE"
+STAMP="$(date +%F-%H%M)"
+TMPDIR="$(mktemp -d)"
+trap 'rm -rf "$TMPDIR"' EXIT
+
+mkdir -p "$DEST"
+sqlite3 /opt/headscale/data/db.sqlite ".backup '$TMPDIR/db.sqlite'"
+tar -czf - \
+  -C "$TMPDIR" db.sqlite \
+  -C /opt/headscale/config config.yaml acl.hujson \
+  -C /opt/headscale/data noise_private.key derp_server_private.key \
+  | age -r "$AGE_PUBKEY" > "$DEST/headscale-$STAMP.tar.gz.age"
+
+find "$DEST" -type f -name 'headscale-*.tar.gz.age' -mtime +14 -delete
 ```
 
-Store encrypted backups off-host. If the VPS dies, provision a new server, point `hs.example.com` to it, restore `config/` and `data/` — nodes reconnect automatically.
+Run nightly via a `systemd` timer or `cron`, ship encrypted archives off-host, and test a restore on a disposable machine. If the VPS dies, provision a new server, point `hs.example.com` to it, restore `config/` and `data/` — nodes reconnect automatically.
 
 ### Monitoring, SPOF Removal & Scaling Limits
 
@@ -669,7 +694,7 @@ Store encrypted backups off-host. If the VPS dies, provision a new server, point
    ```bash
    tailscale ping --tsmp -c 1 --timeout 4s <peer-ip>
    ```
-   Alert via Telegram/ntfy after 2+ consecutive failures.
+   Alert via Telegram/ntfy after 2+ consecutive failures. If you do not run Prometheus (`:9090/metrics`), complement the canary with [headscale-node-probe.py](skills/headscale-ops/scripts/headscale-node-probe.py) on a 5-minute `systemd` timer to check `last_seen` for `tag:srv` nodes via `headscale nodes list --output json` and alert on `ntfy`/webhook *(note: `-o json` field names change in `0.30.x`)*.
 2. **Eliminate SPOFs in order:**
    - Second `dns-02` node in another location, both IPs in `dns.nameservers.split`.
    - Second `subnet-router` in critical branches.
@@ -757,6 +782,9 @@ Quick recovery commands:
 | No return traffic in site-to-site without SNAT (`--snat-subnet-routes=false`) | Static route on office router and `sysctl net.ipv4.conf.all.rp_filter` | Add return route via gateway LAN IP and set `rp_filter = 2` on Linux gateway |
 | Exit node has no internet | `hs nodes list-routes` (`0.0.0.0/0`), `ip_forward=1` on exit node, `acl.hujson` | Approve `0.0.0.0/0` and add `"dst": ["autogroup:internet"]` in `grants` |
 | Headscale fails to start after config edit | `docker compose run --rm headscale configtest` | Set `nameservers.global` if `override_local_dns: true`; enable `derp.server.enabled: true` if `derp.urls` is empty |
+| `tailscale up --login-server=...` prints no registration URL or reconnects to Tailscale SaaS | `tailscale status` (still logged into old tailnet) | Run `sudo tailscale logout`, then `sudo tailscale up --login-server=https://hs.example.com --reset` |
+| Client rejected due to version (`0.29.6+` requires `≥ v1.80.0`, `0.30.x` requires `≥ v1.86.0`) | `tailscale version` on client and Headscale logs | Upgrade the client to current `stable` (`≥ 1.104.4`) |
+| `database is locked` in Headscale logs | `lsof /opt/headscale/data/db.sqlite` for external readers/backup scripts | Stop direct reads on `db.sqlite`; always use `sqlite3 ... ".backup ..."` for backups |
 | Headplane unreachable or shows no nodes | Port `3000` in config/Traefik/healthcheck, API key expiry (`hs apikeys list`) | Sync port `3000`, set `/admin` router priority higher, reissue API key |
 
 ---

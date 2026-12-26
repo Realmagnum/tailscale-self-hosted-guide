@@ -51,7 +51,13 @@ docker run --rm --network none \
 
 - Headscale **не** распространяет версии клиентов (`TailscaleVersion` в `tailscale status --json` пуст). Опрашивайте хосты напрямую.
 - Держите все клиенты на **stable** (чётные миноры). Unstable-ветка рискует сломать совместимость протокола управления.
+- **Нижний порог версий:** Headscale `0.29.6+` отклоняет клиенты Tailscale старее `v1.80.0` (`v1.86.0` для `0.30.x`). Проброс групп OIDC в ACL/grants ещё не реализован (этап `v0.33`) — держите `groups` в `acl.hujson`.
 - На Ubuntu/Debian при `apt-get install --only-upgrade tailscale` задавайте `DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a` (и `dpkg --configure -a` после прерванного apt).
 - **Предупреждение для Windows по SSH:** не запускайте `tailscale update --yes` по SSH на Windows-хосте, где `sshd` слушает только Tailscale IP, без out-of-band (RDP/консоль) доступа — MSI останавливает службу и рвёт сессию.
 - Автообновление Linux-клиентов: [references/unattended-upgrades-tailscale.md](references/unattended-upgrades-tailscale.md).
 - Безопасный перенос `subnet-router` без потери LAN: [references/subnet-router-migration.md](references/subnet-router-migration.md).
+
+## 6. Бэкапы и проба живости узлов
+
+- Снимайте SQLite только через `sqlite3 ... ".backup ..."` (не `cp` и не прямое чтение — иначе `database is locked`), упаковывайте вместе с `config/`, `noise_private.key` и `derp_server_private.key`, шифруйте через `age`, ротируйте (`14d`) и выносите с хоста.
+- Для контроля `last_seen` узлов `tag:srv` без Prometheus используйте [scripts/headscale-node-probe.py](scripts/headscale-node-probe.py) по `systemd` timer раз в 5 минут *(после перехода на `0.30.x` перепроверьте имена полей `-o json`)*.

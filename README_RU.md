@@ -20,13 +20,13 @@
 | Скилл | Назначение |
 |---|---|
 | [ru/skills/headscale-deploy](ru/skills/headscale-deploy/SKILL.md) | Развёртывание новой сети с нуля: анкета Фазы 0, пилот и эскалация |
-| [ru/skills/headscale-ops](ru/skills/headscale-ops/SKILL.md) | Валидация (`0.29.9`), обновления, DERP/Headplane, `unattended-upgrades` и перенос `subnet-router` |
+| [ru/skills/headscale-ops](ru/skills/headscale-ops/SKILL.md) | Валидация (`0.29.9`), обновления, DERP/Headplane, `unattended-upgrades`, перенос `subnet-router` и [headscale-node-probe.py](ru/skills/headscale-ops/scripts/headscale-node-probe.py) |
 | [ru/skills/tailscale-ops](ru/skills/tailscale-ops/SKILL.md) | Диагностика через CLI, 4-слойная локализация, `serve`/`funnel` и [tailscale-health.sh](ru/skills/tailscale-ops/scripts/tailscale-health.sh) |
 
 ## Целевые версии
 
 - **Headscale:** `0.29.x` (проверено на `0.29.9`; нюансы перехода на `0.30.x` разобраны отдельно)
-- **Клиенты Tailscale:** `stable` (`≥ 1.104.4`)
+- **Клиенты Tailscale:** `stable` (`≥ 1.104.4`; порог протокола `v1.80.0` для Headscale `0.29.6+`)
 - **Обратный прокси:** `Caddy` или `Traefik`
 - **Опционально:** `Headplane 0.8.3`, `AdGuard Home v0.107.79`
 

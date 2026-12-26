@@ -42,3 +42,4 @@ Quick path recovery:
 - **Split-DNS & `/etc/hosts` traps:** if a `subnet-router` goes down, split-DNS pointing at a LAN resolver hangs; a stale `/etc/hosts` fallback pointing at a dead IP produces identical timeouts.
 - **`serve` vs. `funnel`:** `serve` is tailnet-only; `funnel` exposes to the public internet (use only on explicit request). Existing rules persist until `tailscale serve reset`.
 - **Linux `subnet-router` stalls:** enable `ethtool -K <nic> rx-udp-gro-forwarding on rx-gro-list off` and TCP MSS clamping (`--clamp-mss-to-pmtu`).
+- **Migrating from Tailscale SaaS:** an already-logged-in client silently ignores `--login-server`; run `sudo tailscale logout` first, then `sudo tailscale up --login-server=https://hs.example.com --reset`.

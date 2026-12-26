@@ -42,3 +42,4 @@ tailscale nc -vz <ip> <port>
 - **Ловушки split-DNS и `/etc/hosts`:** при падении `subnet-router` split-DNS на внутренний резолвер зависает; устаревшая запись в `/etc/hosts` на мёртвый IP даёт такие же таймауты.
 - **`serve` против `funnel`:** `serve` — только внутри tailnet; `funnel` открывает сервис в публичный интернет (только по явному запросу). Старые правила остаются до `tailscale serve reset`.
 - **Зависания на Linux `subnet-router`:** включите `ethtool -K <nic> rx-udp-gro-forwarding on rx-gro-list off` и TCP MSS clamping (`--clamp-mss-to-pmtu`).
+- **Миграция с Tailscale SaaS:** уже авторизованный клиент молча игнорирует `--login-server`; сначала выполните `sudo tailscale logout`, затем `sudo tailscale up --login-server=https://hs.example.com --reset`.
