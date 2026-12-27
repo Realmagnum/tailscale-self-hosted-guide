@@ -2,6 +2,12 @@
 
 🌐 [English version](../CHANGELOG.md) · **Русский**
 
+## v1.2.2 (2026-12-27) — Сценарий Edge VPS, репликация Litestream в S3, харденинг VPS и E2E-репетиция обновлений
+
+- **Сценарий Edge VPS (`Headscale.md`, `ru/Headscale.md`):** описана публикация выбранных сервисов за CGNAT/NAT через публичный Edge VPS (`tag:edge`), политика `grants` с минимальными правами (`tag:edge → tag:srv` только на прикладные порты, без SSH), Caddy с security-заголовками и фильтром `not remote_ip 100.64.0.0/10` (`/admin/*`, `/webhook/*`), а также обязательный `--accept-dns=false` при совмещении с хабом.
+- **Базовый харденинг VPS:** добавлена проверка `authorized_keys` до отключения паролей SSH, `fail2ban` с `bantime.increment = true`, ограничение диска для `systemd-journald` (`SystemMaxUse=500M`, `MaxRetentionSec=1month`) и `ufw allow in on tailscale0`.
+- **Litestream в S3 и E2E-репетиция обновлений (`Headscale.md`, `ru/Headscale.md`, `headscale-ops` EN/RU):** добавлена непрерывная репликация SQLite WAL в S3 через Litestream (с отдельным бэкапом `config/` и приватных ключей) и репетиция перехода `0.29.9 → 0.30.x` в тестовом Docker Compose.
+
 ## v1.2.1 (2026-12-26) — Мультитенантность/Ownscale, ссылки на проекты и гайд по Linux/LXC subnet-router
 
 - Добавлен обзор мультитенантности (`Users` / ранее `Namespaces` против отдельных инстансов Headscale и [Ownscale](https://ownscale.net/)) в `Headscale.md`, `ru/Headscale.md`, `AGENTS.md` и `ru/AGENTS.md`.

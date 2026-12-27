@@ -2,6 +2,12 @@
 
 🌐 **English** · [Русская версия](ru/CHANGELOG.md)
 
+## v1.2.2 (2026-12-27) — Edge VPS Public Ingress, Litestream S3 DR, VPS Hardening & E2E Upgrade Rehearsal
+
+- **Edge VPS public ingress (`Headscale.md`, `ru/Headscale.md`):** documented publishing selected services behind CGNAT/NAT via a public Edge VPS (`tag:edge`), least-privilege `grants` (`tag:edge → tag:srv` app ports only, no SSH), Caddy security headers + `not remote_ip 100.64.0.0/10` path guard (`/admin/*`, `/webhook/*`), and mandatory `--accept-dns=false` when co-located on the hub.
+- **VPS baseline hardening:** added `authorized_keys` guard before disabling SSH passwords, `fail2ban` incremental bans (`bantime.increment = true`), `systemd-journald` disk cap (`SystemMaxUse=500M`, `MaxRetentionSec=1month`), and `ufw allow in on tailscale0`.
+- **Litestream S3 DR & E2E upgrade rehearsal (`Headscale.md`, `ru/Headscale.md`, `headscale-ops` EN/RU):** added continuous SQLite WAL replication to S3 via Litestream (with separate `age`/secrets backup for `config/` and private keys) and Docker Compose E2E upgrade rehearsal before `0.29.9 → 0.30.x`.
+
 ## v1.2.1 (2026-12-26) — Multi-Tenancy/Ownscale, Ecosystem Links & Linux/LXC Subnet-Router Guide
 
 - Added multi-tenancy overview (`Users` / legacy `Namespaces` vs. separate Headscale instances vs. [Ownscale](https://ownscale.net/)) in `Headscale.md`, `ru/Headscale.md`, `AGENTS.md`, and `ru/AGENTS.md`.
