@@ -17,12 +17,12 @@
 
 | Кейс | Масштаб | Решённая задача | Архитектурный паттерн |
 |---|---|---|---|
-| **Berry AI** | 1000+ Edge Vision AI | Доступ к узлам за чужим NAT | Self-hosted **Headscale** hub-and-spoke + `Indexed Peer Map` |
-| **Instacart** | Мультиоблако (AWS + GCP) | Замена 8 легаси-VPN; тикеты почти в ноль | `subnet-router` (RDS/VPC), `exit-node`, split-DNS, HIPAA ACL |
-| **Dexory** | ~200 складских роботов | Одинаковые подсети `10.x.x.x` на роботах | `4via6` subnet routing + временный доступ по ACL |
-| **Finter** | 80 → 200+ AI-камер | Управление флотом поверх 4G/CGNAT | Hub-and-spoke + центральная VM с **Ansible** |
-| **Mercari** | 2000+ сотрудников и QA | Белый IP allowlist для партнёрских/банковских API | **Okta** SSO + пул `exit-node` в GCP |
-| **CI/CD и `tsnet`** | 100–200+ раннеров | Приватный деплой без публичного SSH/API | `--ephemeral` раннеры `tag:ci`; `tsnet` / K8s Operator |
+| [**Berry AI**](https://engineering.berry-ai.com/optimizing-headscale-for-1-000-nodes-with-an-indexed-peer-map-2d99608294f9) | 1000+ Edge Vision AI | Доступ к узлам за чужим NAT | Self-hosted **Headscale** hub-and-spoke + `Indexed Peer Map` |
+| [**Instacart**](https://tailscale.com/customers/instacart) | Мультиоблако (AWS + GCP) | Замена 8 легаси-VPN; тикеты почти в ноль | `subnet-router` (RDS/VPC), `exit-node`, split-DNS, HIPAA ACL |
+| [**Dexory**](https://tailscale.com/customers/dexory) | ~200 складских роботов | Одинаковые подсети `10.x.x.x` на роботах | `4via6` subnet routing + временный доступ по ACL |
+| [**Finter**](https://tailscale.com/customers/finter) | 80 → 200+ AI-камер | Управление флотом поверх 4G/CGNAT | Hub-and-spoke + центральная VM с **Ansible** |
+| [**Mercari**](https://tailscale.com/customers/mercari) | 2000+ сотрудников и QA | Белый IP allowlist для партнёрских/банковских API | **Okta** SSO + пул `exit-node` в GCP |
+| [**CI/CD**](https://www.reddit.com/r/selfhosted/comments/1ns79kt/headscale_is_amazing/) и [`tsnet`](https://tailscale.com/docs/features/tsnet) / [K8s](https://tailscale.com/docs/kubernetes-operator) | 100–200+ раннеров | Приватный деплой без публичного SSH/API | `--ephemeral` раннеры `tag:ci`; `tsnet` / K8s Operator |
 
 Подробный разбор кейсов и готовые сценарии для `Headscale 0.29.x` (управляемый egress, эфемерный CI/CD, IoT за 4G/CGNAT + Ansible, мультиоблачный мост) — в [ru/CASE_STUDIES.md](ru/CASE_STUDIES.md).
 

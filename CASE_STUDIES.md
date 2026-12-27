@@ -9,37 +9,42 @@ Tailscale and self-hosted Headscale scale from a 3-node homelab or office pilot 
 ## 1. Real-World Production Case Studies
 
 ### 1.1 Berry AI — 1,000+ Edge Vision AI Nodes on Self-Hosted Headscale
+- **Source:** [Optimizing Headscale for 1,000+ Nodes with an Indexed Peer Map](https://engineering.berry-ai.com/optimizing-headscale-for-1-000-nodes-with-an-indexed-peer-map-2d99608294f9)
 - **Problem:** Connect 1,000+ edge Vision AI boxes deployed next to cameras behind customer firewalls and NAT to central processing and monitoring servers.
 - **Architecture:** Self-hosted **Headscale** in a *hub-and-spoke* topology (edge boxes only talk to central hubs, never to each other).
-- **Key Lesson:** At 1,000+ nodes, Headscale's default $O(n^2)$ `netmap` recalculation (comparing every peer against every other peer on each state change) became a CPU bottleneck. Berry AI patched `hscontrol/policy/v2/` with an **Indexed Peer Map** so the control plane builds maps only for `edge ↔ hub` pairs.
+- **Key Lesson:** At 1,000+ nodes, Headscale's default $O(n^2)$ `netmap` recalculation (comparing every peer against every other peer on each state change) became a CPU bottleneck. Berry AI patched `hscontrol/policy/v2/` with an **Indexed Peer Map** so the control plane builds maps only for `edge ↔ hub` pairs — cutting `netmap` build time at 1,010 nodes from `113 ms` to `718 µs` and allocations from `157.7 MiB` to `1.6 MiB`.
 - **Headscale applicability:** Direct self-hosted production proof; also defines the practical ceiling (~250–1,000+ nodes) where sharding or custom indexing becomes necessary.
 
 ### 1.2 Instacart — Replacing 8 Legacy VPNs Across AWS & GCP
+- **Source:** [How Instacart reduces developer disruptions](https://tailscale.com/customers/instacart)
 - **Problem:** A decade of growth left 8 separate legacy VPNs across AWS and GCP. Engineers lost up to 20 minutes/day switching profiles and re-authenticating MFA, generating ~10 IT support tickets/week.
 - **Architecture:** Single unified tailnet spanning AWS, GCP, and developer laptops using **subnet routers** (for managed databases like RDS), **exit nodes**, **split-DNS**, and **ACLs** (including HIPAA-isolated delivery environments).
 - **Impact:** VPN support tickets dropped to near zero; new developer network onboarding fell to under 1 minute.
 - **Headscale applicability:** 100% reproducible on `Headscale 0.29.x` (OIDC + `subnet-router` + `exit-node` + split-DNS + `grants`).
 
 ### 1.3 Dexory — ~200 Autonomous Warehouse Robots with Overlapping LANs
+- **Source:** [How Dexory secures a global fleet of inventory robots with Tailscale](https://tailscale.com/customers/dexory)
 - **Problem:** Manage ~200 warehouse inventory robots (LiDAR + 3D cameras, up to 36 TB/day) operating over unpredictable warehouse Wi-Fi. Every robot used the **exact same internal `10.x.x.x` subnet** for onboard cameras and sensors.
 - **Architecture:** Each robot runs a Tailscale agent as a **4via6 subnet router**, translating identical internal IPv4 ranges into unique IPv6 prefixes inside the tailnet, with time-limited ACL access for engineers to pull logs or view live camera feeds.
 - **Headscale applicability:** The onboard `subnet-router` + ACL support pattern works on Headscale, but **4via6** for overlapping LANs is a Tailscale SaaS strength (on Headscale, assign non-overlapping CIDRs at build time).
 
 ### 1.4 Finter (Norway) — AI Road & Toll Cameras Over 4G/CGNAT
+- **Source:** [Finter Customer Story](https://tailscale.com/customers/finter)
 - **Problem:** Operate a growing fleet of AI traffic cameras (80 nodes → 2x–3x growth) over 4G cellular modems (CGNAT, dynamic IPs, frequent drops) with a lean ~20-person team.
 - **Architecture:** Hub-and-spoke mesh with a central **Ansible** control VM pushing bulk firmware updates and running remote diagnostics over the tailnet without static carrier IPs.
 - **Headscale applicability:** 100% reproducible on `Headscale 0.29.x` + regional `derper` relays and single-use `preauthkeys`.
 
 ### 1.5 Mercari — 2,000+ Employees & Mobile QA via Managed GCP Exit Nodes
+- **Source:** [How Mercari improved accessibility, security, and made VPNs simple](https://tailscale.com/customers/mercari)
 - **Problem:** Over 2,000 employees across Japan and the U.S. struggled with legacy VPN drops—especially mobile QA engineers testing apps against internal endpoints and partner/financial APIs requiring static IP allowlists.
 - **Architecture:** **Okta** SSO + a pool of **exit nodes on GCP VMs** with static public IPs, governed by device tags and ACLs so authorized engineers and QA testers egress through trusted corporate IPs.
 - **Headscale applicability:** 100% reproducible on `Headscale 0.29.x` (OIDC + `tag:exit` + `autogroup:internet` in `grants`).
 
 ### 1.6 Ephemeral CI/CD Runners (100–200+ on Headscale) & Bastionless Services (`tsnet` / K8s)
-- **Headscale CI/CD fleets:** Public production reports describe running 100–200+ concurrent `--ephemeral` GitHub Actions runners on a single Headscale instance (<4s join time, strict `tag:ci` ACLs, automatic cleanup on job exit).
+- **Headscale CI/CD fleets:** Public production reports ([r/selfhosted](https://www.reddit.com/r/selfhosted/comments/1ns79kt/headscale_is_amazing/)) describe running 100–200+ concurrent `--ephemeral` GitHub Actions runners on a single Headscale instance (<4s join time, strict `tag:ci` ACLs, automatic cleanup on job exit).
 - **Tailscale ecosystem patterns:**
-  - **`tsnet`:** Go applications embed a tailnet node directly in-process (`srv.ListenTLS()`), obtaining a MagicDNS name and TLS cert with zero host daemon or bastion.
-  - **Kubernetes Operator:** Proxies `kube-apiserver` and maps Tailscale groups to `Impersonate-Group` headers, keeping cluster APIs completely off the public internet.
+  - **[`tsnet`](https://tailscale.com/docs/features/tsnet):** Go applications embed a tailnet node directly in-process (`srv.ListenTLS()`), obtaining a MagicDNS name and TLS cert with zero host daemon or bastion.
+  - **[Kubernetes Operator](https://tailscale.com/docs/kubernetes-operator):** Proxies `kube-apiserver` and maps Tailscale groups to `Impersonate-Group` headers, keeping cluster APIs completely off the public internet.
 
 ### Transferability Matrix: Headscale `0.29.x` vs. Tailscale SaaS
 

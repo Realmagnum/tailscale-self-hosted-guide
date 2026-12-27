@@ -17,12 +17,12 @@ The same architecture scales from a 3-node homelab or office pilot to multi-clou
 
 | Case | Scale | Core Problem Solved | Architecture Pattern |
 |---|---|---|---|
-| **Berry AI** | 1,000+ Edge Vision AI boxes | Connecting devices behind customer NATs | Self-hosted **Headscale** hub-and-spoke + `Indexed Peer Map` |
-| **Instacart** | Multi-cloud (AWS + GCP) | Replaced 8 legacy VPNs; tickets near zero | `subnet-router` (RDS/VPC), `exit-node`, split-DNS, HIPAA ACLs |
-| **Dexory** | ~200 warehouse robots | Identical `10.x.x.x` LANs on every robot | `4via6` subnet routing + time-limited ACL access |
-| **Finter** | 80 → 200+ AI road cameras | Fleet ops over unstable 4G/CGNAT | Hub-and-spoke mesh + central **Ansible** VM |
-| **Mercari** | 2,000+ staff & mobile QA | Static IP allowlist for partner/bank APIs | **Okta** SSO + managed GCP `exit-node` pool |
-| **CI/CD & `tsnet`** | 100–200+ runners | Private deploys without public SSH/API | `--ephemeral` `tag:ci` runners; `tsnet` / K8s Operator |
+| [**Berry AI**](https://engineering.berry-ai.com/optimizing-headscale-for-1-000-nodes-with-an-indexed-peer-map-2d99608294f9) | 1,000+ Edge Vision AI boxes | Connecting devices behind customer NATs | Self-hosted **Headscale** hub-and-spoke + `Indexed Peer Map` |
+| [**Instacart**](https://tailscale.com/customers/instacart) | Multi-cloud (AWS + GCP) | Replaced 8 legacy VPNs; tickets near zero | `subnet-router` (RDS/VPC), `exit-node`, split-DNS, HIPAA ACLs |
+| [**Dexory**](https://tailscale.com/customers/dexory) | ~200 warehouse robots | Identical `10.x.x.x` LANs on every robot | `4via6` subnet routing + time-limited ACL access |
+| [**Finter**](https://tailscale.com/customers/finter) | 80 → 200+ AI road cameras | Fleet ops over unstable 4G/CGNAT | Hub-and-spoke mesh + central **Ansible** VM |
+| [**Mercari**](https://tailscale.com/customers/mercari) | 2,000+ staff & mobile QA | Static IP allowlist for partner/bank APIs | **Okta** SSO + managed GCP `exit-node` pool |
+| [**CI/CD**](https://www.reddit.com/r/selfhosted/comments/1ns79kt/headscale_is_amazing/) & [`tsnet`](https://tailscale.com/docs/features/tsnet) / [K8s](https://tailscale.com/docs/kubernetes-operator) | 100–200+ runners | Private deploys without public SSH/API | `--ephemeral` `tag:ci` runners; `tsnet` / K8s Operator |
 
 See [CASE_STUDIES.md](CASE_STUDIES.md) for full details and [reusable Headscale `0.29.x` scenarios](CASE_STUDIES.md#2-reusable-production-scenarios-for-headscale-029x) (Managed Egress, Ephemeral CI/CD, 4G/CGNAT IoT + Ansible, Multi-Cloud Bridging).
 
