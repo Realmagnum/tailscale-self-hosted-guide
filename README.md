@@ -11,6 +11,21 @@
 
 Practical deployment and operations guide for running a self-hosted **Headscale + Tailscale** private network across offices, data centers, and remote workstations — with internal HTTPS services on your own subdomain, embedded or multi-region DERP relays, subnet routing, security hardening, and AI-agent automation.
 
+## Applicability & Scaling in Production
+
+The same architecture scales from a 3-node homelab or office pilot to multi-cloud engineering teams and 1,000+ edge devices:
+
+| Case | Scale | Core Problem Solved | Architecture Pattern |
+|---|---|---|---|
+| **Berry AI** | 1,000+ Edge Vision AI boxes | Connecting devices behind customer NATs | Self-hosted **Headscale** hub-and-spoke + `Indexed Peer Map` |
+| **Instacart** | Multi-cloud (AWS + GCP) | Replaced 8 legacy VPNs; tickets near zero | `subnet-router` (RDS/VPC), `exit-node`, split-DNS, HIPAA ACLs |
+| **Dexory** | ~200 warehouse robots | Identical `10.x.x.x` LANs on every robot | `4via6` subnet routing + time-limited ACL access |
+| **Finter** | 80 → 200+ AI road cameras | Fleet ops over unstable 4G/CGNAT | Hub-and-spoke mesh + central **Ansible** VM |
+| **Mercari** | 2,000+ staff & mobile QA | Static IP allowlist for partner/bank APIs | **Okta** SSO + managed GCP `exit-node` pool |
+| **CI/CD & `tsnet`** | 100–200+ runners | Private deploys without public SSH/API | `--ephemeral` `tag:ci` runners; `tsnet` / K8s Operator |
+
+See [CASE_STUDIES.md](CASE_STUDIES.md) for full details and [reusable Headscale `0.29.x` scenarios](CASE_STUDIES.md#2-reusable-production-scenarios-for-headscale-029x) (Managed Egress, Ephemeral CI/CD, 4G/CGNAT IoT + Ansible, Multi-Cloud Bridging).
+
 ## Documents
 
 | Document | Purpose |
@@ -18,6 +33,7 @@ Practical deployment and operations guide for running a self-hosted **Headscale 
 | [QUICKSTART.md](QUICKSTART.md) | 30–60 min baseline blueprint: 1 hub VPS + 1 endpoint + 1 office subnet router |
 | [Headscale.md](Headscale.md) | Full deployment, DNS, subnet/exit routing, Headplane, security, upgrades (`0.29.x` → `0.30.x`), and troubleshooting |
 | [AGENTS.md](AGENTS.md) | Operational runbook for AI agents: intake questionnaire, deployment plan format, phased rollout gates, and rollback |
+| [CASE_STUDIES.md](CASE_STUDIES.md) | Real-world production case studies (1,000+ nodes) and reusable `Headscale 0.29.x` scenario blueprints |
 | [CHANGELOG.md](CHANGELOG.md) | Release and revision history |
 
 ## Ecosystem & Projects
@@ -53,6 +69,7 @@ tailscale-self-hosted-guide/
 ├── QUICKSTART.md      # 3-node baseline rollout plan (EN)
 ├── Headscale.md       # Full deployment & operations guide (EN)
 ├── AGENTS.md          # AI-agent automation runbook (EN)
+├── CASE_STUDIES.md    # Production case studies & scenarios (EN)
 ├── CHANGELOG.md       # Changelog (EN)
 ├── examples/          # Copy-ready compose, Caddy, backup, systemd & E2E templates
 ├── skills/            # Reusable AI-agent skills (EN)
@@ -62,6 +79,7 @@ tailscale-self-hosted-guide/
     ├── QUICKSTART.md  # 3-node baseline rollout plan (RU)
     ├── Headscale.md   # Full deployment & operations guide (RU)
     ├── AGENTS.md      # AI-agent automation runbook (RU)
+    ├── CASE_STUDIES.md # Production case studies & scenarios (RU)
     ├── CHANGELOG.md   # Changelog (RU)
     └── skills/        # Reusable AI-agent skills (RU)
 ```

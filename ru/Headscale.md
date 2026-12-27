@@ -29,6 +29,7 @@
 | **Бэкапы (`age`), Litestream S3 и восстановление DR** | [Раздел 9](#бэкапы-и-аварийное-восстановление-dr) и [examples/backups](../examples/backups/) |
 | Обновление до **Headscale `0.30.x`** и E2E-репетиция | [Раздел 9](#нюансы-будущего-перехода-на-headscale-030x-по-данным-v0300-beta1) и [examples/e2e-upgrade-test](../examples/e2e-upgrade-test/) |
 | **4-слойная диагностика и Troubleshooting** | [Раздел 10](#10-приёмка-и-устранение-неполадок-troubleshooting) |
+| **Продакшен-кейсы и сценарии (CI/CD, Egress, IoT)** | [ru/CASE_STUDIES.md](CASE_STUDIES.md) |
 
 ---
 

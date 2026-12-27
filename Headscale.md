@@ -29,6 +29,7 @@ Goal: connect servers across data centers, office subnets, and employee workstat
 | **Backups (`age`), Litestream S3, & DR restore** | [Section 9](#backups--disaster-recovery-dr) & [examples/backups](examples/backups/) |
 | **Headscale `0.30.x`** upgrade & E2E rehearsal | [Section 9](#future-upgrade-notes-headscale-030x-from-v0300-beta1) & [examples/e2e-upgrade-test](examples/e2e-upgrade-test/) |
 | **4-layer isolation & Troubleshooting** | [Section 10](#10-acceptance--troubleshooting) |
+| **Production case studies & CI/CD, Egress, IoT scenarios** | [CASE_STUDIES.md](CASE_STUDIES.md) |
 
 ---
 

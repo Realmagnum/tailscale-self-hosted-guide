@@ -2,6 +2,13 @@
 
 🌐 [English version](../CHANGELOG.md) · **Русский**
 
+## v1.3.1 (2026-12-27) — Продакшен-кейсы и типовые сценарии
+
+- Добавлены [CASE_STUDIES.md](../CASE_STUDIES.md) и [ru/CASE_STUDIES.md](CASE_STUDIES.md):
+  - 6 реальных продакшен-кейсов (Berry AI 1000+ узлов на Headscale, Instacart в мультиоблаке, роботы Dexory с `4via6`, IoT за 4G/CGNAT в Finter, управляемые exit-node в Mercari и 100–200+ эфемерных CI/CD-раннеров / `tsnet` / Kubernetes Operator) с матрицей переносимости на `Headscale 0.29.x`.
+  - 4 готовых сценария эксплуатации для `Headscale 0.29.x` (управляемый egress и IP allowlist, приватный деплой из CI/CD, IoT за 4G/CGNAT + Ansible, мультиоблачный мост).
+- Добавлен обзор **Применимость и масштабирование в продакшене** в начало [README.md](../README.md) и [README_RU.md](../README_RU.md), ссылки из `Headscale.md` и проверка паритета EN/RU в `scripts/validate_repo.py`.
+
 ## v1.3.0 (2026-12-27) — Технические исправления, `examples/`, операционные скрипты, OIDC/клиенты и CI
 
 - **Технические исправления:**

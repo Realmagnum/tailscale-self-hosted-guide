@@ -11,6 +11,21 @@
 
 Практическое руководство по развёртыванию и эксплуатации частной сети **Headscale + Tailscale** для объединения офисов, серверов и удалённых рабочих станций: внутренние HTTPS-сервисы на собственном поддомене, встроенный или распределённый DERP, маршрутизация филиалов, безопасность, диагностика и автоматизация через AI-агентов.
 
+## Применимость и масштабирование в продакшене
+
+Та же архитектура масштабируется от домашнего полигона из 3 узлов до мультиоблачных команд и парков из 1000+ edge-устройств:
+
+| Кейс | Масштаб | Решённая задача | Архитектурный паттерн |
+|---|---|---|---|
+| **Berry AI** | 1000+ Edge Vision AI | Доступ к узлам за чужим NAT | Self-hosted **Headscale** hub-and-spoke + `Indexed Peer Map` |
+| **Instacart** | Мультиоблако (AWS + GCP) | Замена 8 легаси-VPN; тикеты почти в ноль | `subnet-router` (RDS/VPC), `exit-node`, split-DNS, HIPAA ACL |
+| **Dexory** | ~200 складских роботов | Одинаковые подсети `10.x.x.x` на роботах | `4via6` subnet routing + временный доступ по ACL |
+| **Finter** | 80 → 200+ AI-камер | Управление флотом поверх 4G/CGNAT | Hub-and-spoke + центральная VM с **Ansible** |
+| **Mercari** | 2000+ сотрудников и QA | Белый IP allowlist для партнёрских/банковских API | **Okta** SSO + пул `exit-node` в GCP |
+| **CI/CD и `tsnet`** | 100–200+ раннеров | Приватный деплой без публичного SSH/API | `--ephemeral` раннеры `tag:ci`; `tsnet` / K8s Operator |
+
+Подробный разбор кейсов и готовые сценарии для `Headscale 0.29.x` (управляемый egress, эфемерный CI/CD, IoT за 4G/CGNAT + Ansible, мультиоблачный мост) — в [ru/CASE_STUDIES.md](ru/CASE_STUDIES.md).
+
 ## Документы
 
 | Документ | Назначение |
@@ -18,6 +33,7 @@
 | [ru/QUICKSTART.md](ru/QUICKSTART.md) | Краткий план базового контура (30–60 мин): 1 хаб VPS + 1 клиент + 1 subnet-router в офисную LAN |
 | [ru/Headscale.md](ru/Headscale.md) | Полное руководство: архитектура, DNS, филиалы, Headplane, безопасность, обновления (`0.29.x` → `0.30.x`) и Troubleshooting |
 | [ru/AGENTS.md](ru/AGENTS.md) | Инструкция для AI-агентов: анкета сбора вводных, формат плана, пофазное развёртывание и откат |
+| [ru/CASE_STUDIES.md](ru/CASE_STUDIES.md) | Реальные продакшен-кейсы (1000+ узлов) и типовые сценарии для `Headscale 0.29.x` |
 | [ru/CHANGELOG.md](ru/CHANGELOG.md) | История изменений |
 
 ## Проекты экосистемы
@@ -53,6 +69,7 @@ tailscale-self-hosted-guide/
 ├── QUICKSTART.md      # Базовый контур из 3 узлов (EN)
 ├── Headscale.md       # Полное руководство (EN)
 ├── AGENTS.md          # Инструкция для AI-агентов (EN)
+├── CASE_STUDIES.md    # Продакшен-кейсы и сценарии (EN)
 ├── CHANGELOG.md       # История изменений (EN)
 ├── examples/          # Готовые шаблоны compose, Caddy, бэкапов, systemd и E2E
 ├── skills/            # Скиллы для AI-агентов (EN)
@@ -62,6 +79,7 @@ tailscale-self-hosted-guide/
     ├── QUICKSTART.md  # Базовый контур из 3 узлов (RU)
     ├── Headscale.md   # Полное руководство (RU)
     ├── AGENTS.md      # Инструкция для AI-агентов (RU)
+    ├── CASE_STUDIES.md # Продакшен-кейсы и сценарии (RU)
     ├── CHANGELOG.md   # История изменений (RU)
     └── skills/        # Скиллы для AI-агентов (RU)
 ```

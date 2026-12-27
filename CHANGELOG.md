@@ -2,6 +2,13 @@
 
 🌐 **English** · [Русская версия](ru/CHANGELOG.md)
 
+## v1.3.1 (2026-12-27) — Production Case Studies & Reusable Scenarios
+
+- Added [CASE_STUDIES.md](CASE_STUDIES.md) and [ru/CASE_STUDIES.md](ru/CASE_STUDIES.md):
+  - Six real-world production case studies (Berry AI 1,000+ Headscale nodes, Instacart multi-cloud, Dexory `4via6` robots, Finter 4G/CGNAT IoT, Mercari managed GCP exit nodes, and 100–200+ ephemeral CI/CD runners / `tsnet` / Kubernetes Operator) with a Headscale `0.29.x` vs. Tailscale SaaS transferability matrix.
+  - Four copy-ready `Headscale 0.29.x` operational scenarios (Managed Egress & IP Allowlist, Ephemeral CI/CD Deployments, 4G/CGNAT IoT + Ansible Hub-and-Spoke, and Multi-Cloud Bridging).
+- Added the **Applicability & Scaling in Production** overview at the top of [README.md](README.md) and [README_RU.md](README_RU.md), linked from `Headscale.md`, and enforced EN/RU parity in `scripts/validate_repo.py`.
+
 ## v1.3.0 (2026-12-27) — Technical Fixes, `examples/`, Operational Scripts, OIDC/Client Guides & CI
 
 - **Technical fixes:**
