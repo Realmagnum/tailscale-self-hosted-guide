@@ -2,6 +2,19 @@
 
 🌐 **English** · [Русская версия](ru/CHANGELOG.md)
 
+## v1.3.0 (2026-12-27) — Technical Fixes, `examples/`, Operational Scripts, OIDC/Client Guides & CI
+
+- **Technical fixes:**
+  - Fixed `trusted_proxies` for Docker bridge + Host Caddy (`172.28.0.0/24` pinned subnet + `healthcheck` in `QUICKSTART.md`, `Headscale.md`, and `examples/pilot-caddy/`).
+  - Fixed `unattended-upgrades` `Origins-Pattern` to use AND syntax (`"origin=Tailscale,site=pkgs.tailscale.com";`).
+  - Added `PRAGMA integrity_check` to `headscale-backup.sh` and an explicit 5-step DR restore procedure warning to remove stale `db.sqlite-wal` and `db.sqlite-shm`.
+  - Documented the Edge VPS `not remote_ip 100.64.0.0/10` public-DNS trap for `/admin/*` paths.
+  - Upgraded `headscale-node-probe.py` (EN/RU) to merge `forced_tags` + `valid_tags` + `tags`, support `PROBE_TAGS`, `WEBHOOK_TOKEN`, `WEBHOOK_FORMAT=json|text`, and fail with exit code `2` when 0 nodes match (`ALLOW_EMPTY=1` to override).
+- **New content & templates:**
+  - Added Windows, macOS, iOS/Android onboarding, `--ephemeral` preauth keys, minimal `0.29.9` `oidc:` config block, IPv6/NAT64 warning, Headplane `compose.yaml` + Host Caddy `/admin*` block, and Quick Navigation table in `Headscale.md` / `ru/Headscale.md`.
+  - Added `examples/` (`pilot-caddy/`, `hub-traefik-headplane/`, `edge-vps/`, `backups/`, `systemd/`, `e2e-upgrade-test/`), `headscale-audit.sh` (EN/RU), and unit tests in `tests/`.
+- **Repo hygiene & CI:** added `LICENSE` (MIT), `.gitattributes` (LF), `scripts/validate_repo.py`, GitHub Actions CI (`.github/workflows/validate.yml` with `shellcheck`, unit tests, and real `headscale/headscale:0.29.9 configtest` + `policy check`), and full EN/RU parity in `README_RU.md`.
+
 ## v1.2.2 (2026-12-27) — Edge VPS Public Ingress, Litestream S3 DR, VPS Hardening & E2E Upgrade Rehearsal
 
 - **Edge VPS public ingress (`Headscale.md`, `ru/Headscale.md`):** documented publishing selected services behind CGNAT/NAT via a public Edge VPS (`tag:edge`), least-privilege `grants` (`tag:edge → tag:srv` app ports only, no SSH), Caddy security headers + `not remote_ip 100.64.0.0/10` path guard (`/admin/*`, `/webhook/*`), and mandatory `--accept-dns=false` when co-located on the hub.

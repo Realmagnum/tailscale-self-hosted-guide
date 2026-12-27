@@ -1,0 +1,21 @@
+# Edge VPS Caddyfile: publish selected tailnet apps behind CGNAT/NAT.
+# Note: to reach /admin/* or /webhook/* from a tailnet client, override app.example.com
+# in internal split-DNS to the Edge VPS Tailscale IP (100.64.x.x), or serve admin paths
+# on app.intra.example.com. Public DNS routes through the internet and triggers 403.
+
+app.example.com {
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
+    }
+
+    @tailnetOnly {
+        path /admin/* /webhook/*
+        not remote_ip 100.64.0.0/10
+    }
+    respond @tailnetOnly 403
+
+    reverse_proxy 100.64.0.2:5678
+}

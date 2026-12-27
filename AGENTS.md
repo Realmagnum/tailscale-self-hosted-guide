@@ -86,7 +86,7 @@ Present a plan to the customer for approval containing:
 - **Exit gate:** `*.ts` and `*.intra` resolve from a mobile network, valid TLS, external scan confirms `8080/9090/50443/3000/53` are closed.
 
 ### Phase 3: Hardening & Operations
-- Verify real client IPs in logs (`trusted_proxies`), persist `ethtool` via `systemd`, enable `tailscale ping --tsmp` canary, enable Linux `stable` auto-updates, test SQLite backup restore, sign off Security Gate.
+- Verify real client IPs in logs (`trusted_proxies`), persist `ethtool` via `systemd`, enable `tailscale ping --tsmp` canary, enable Linux `stable` auto-updates, test SQLite backup restore, run [headscale-audit.sh](skills/headscale-ops/scripts/headscale-audit.sh), and sign off Security Gate.
 
 ### Phase 4: Scale-Out to Full Infrastructure
 - Onboard additional branches with unique CIDRs; deploy HA `subnet-router` pairs (`--accept-routes=false` on routers, MSS clamping and `rp_filter=2` for site-to-site).

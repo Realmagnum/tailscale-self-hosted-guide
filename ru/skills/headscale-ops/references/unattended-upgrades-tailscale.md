@@ -12,10 +12,11 @@
 
 ```apt
 Unattended-Upgrade::Origins-Pattern {
-    "site=pkgs.tailscale.com";
-    "origin=Tailscale";
+    "origin=Tailscale,site=pkgs.tailscale.com";
 };
 ```
+
+Отдельные строки в `Origins-Pattern` работают как логическое «ИЛИ» (OR), а токены через запятую в одной строке — как «И» (AND).
 
 Убедитесь, что пакет `unattended-upgrades` установлен, а в `/etc/apt/apt.conf.d/20auto-upgrades` включены периодические запуски:
 

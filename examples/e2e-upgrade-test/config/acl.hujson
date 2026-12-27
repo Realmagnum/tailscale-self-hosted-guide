@@ -1,0 +1,10 @@
+{
+  // TEST SANDBOX ONLY — never use allow-all in production
+  "grants": [
+    {
+      "src": ["*"],
+      "dst": ["*"],
+      "ip": ["*"]
+    }
+  ]
+}

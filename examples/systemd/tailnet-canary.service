@@ -1,0 +1,12 @@
+[Unit]
+Description=Tailnet data-plane canary (tailscale ping --tsmp)
+After=tailscaled.service
+Wants=tailscaled.service
+
+[Service]
+Type=oneshot
+Environment=CANARY_PEERS=100.64.0.2
+Environment=FAIL_THRESHOLD=2
+# Environment=WEBHOOK_URL=https://ntfy.example.com/tailnet-alerts
+# Environment=WEBHOOK_TOKEN=tk_example
+ExecStart=/usr/local/sbin/tailnet-canary.sh

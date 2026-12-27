@@ -2,6 +2,19 @@
 
 🌐 [English version](../CHANGELOG.md) · **Русский**
 
+## v1.3.0 (2026-12-27) — Технические исправления, `examples/`, операционные скрипты, OIDC/клиенты и CI
+
+- **Технические исправления:**
+  - Исправлен `trusted_proxies` для связки Docker bridge + Caddy на хосте (фиксированная подсеть `172.28.0.0/24` + `healthcheck` в `ru/QUICKSTART.md`, `ru/Headscale.md` и `examples/pilot-caddy/`).
+  - Исправлен `Origins-Pattern` в `unattended-upgrades` на корректный синтаксис «И» (`"origin=Tailscale,site=pkgs.tailscale.com";`).
+  - Добавлена проверка `PRAGMA integrity_check` в `headscale-backup.sh` и явная 5-шаговая инструкция восстановления DR с удалением старых `db.sqlite-wal` и `db.sqlite-shm`.
+  - Описана ловушка `not remote_ip 100.64.0.0/10` при открытии `/admin/*` через публичный DNS на Edge VPS.
+  - Обновлён `headscale-node-probe.py` (EN/RU): объединение `forced_tags` + `valid_tags` + `tags`, поддержка `PROBE_TAGS`, `WEBHOOK_TOKEN`, `WEBHOOK_FORMAT=json|text` и код возврата `2` при 0 совпавших узлов (`ALLOW_EMPTY=1`).
+- **Новые материалы и шаблоны:**
+  - Добавлены инструкции подключения Windows, macOS, iOS/Android, эфемерные ключи (`--ephemeral`), минимальный блок `oidc:` для `0.29.9`, заметка про IPv6/NAT64, сервис `headplane` для `compose.yaml` + блок Caddy `/admin*` и таблица быстрой навигации в `Headscale.md` / `ru/Headscale.md`.
+  - Добавлены `examples/` (`pilot-caddy/`, `hub-traefik-headplane/`, `edge-vps/`, `backups/`, `systemd/`, `e2e-upgrade-test/`), `headscale-audit.sh` (EN/RU) и unit-тесты в `tests/`.
+- **Гигиена репозитория и CI:** добавлены `LICENSE` (MIT), `.gitattributes` (LF), `scripts/validate_repo.py`, GitHub Actions CI (`.github/workflows/validate.yml` с `shellcheck`, тестами и реальным `headscale/headscale:0.29.9 configtest` + `policy check`), а также восстановлена симметрия `README_RU.md`.
+
 ## v1.2.2 (2026-12-27) — Сценарий Edge VPS, репликация Litestream в S3, харденинг VPS и E2E-репетиция обновлений
 
 - **Сценарий Edge VPS (`Headscale.md`, `ru/Headscale.md`):** описана публикация выбранных сервисов за CGNAT/NAT через публичный Edge VPS (`tag:edge`), политика `grants` с минимальными правами (`tag:edge → tag:srv` только на прикладные порты, без SSH), Caddy с security-заголовками и фильтром `not remote_ip 100.64.0.0/10` (`/admin/*`, `/webhook/*`), а также обязательный `--accept-dns=false` при совмещении с хабом.

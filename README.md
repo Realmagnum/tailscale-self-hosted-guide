@@ -4,6 +4,8 @@
 [![Headscale: 0.29.x](https://img.shields.io/badge/Headscale-0.29.9-green.svg)](Headscale.md)
 [![Headplane: 0.8.x](https://img.shields.io/badge/Headplane-0.8.3-green.svg)](Headscale.md)
 [![Tailscale: stable](https://img.shields.io/badge/Tailscale-stable-blue.svg)](Headscale.md)
+[![CI](https://github.com/Realmagnum/tailscale-self-hosted-guide/actions/workflows/validate.yml/badge.svg)](https://github.com/Realmagnum/tailscale-self-hosted-guide/actions/workflows/validate.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 🌐 **English** · [Русская версия](README_RU.md)
 
@@ -34,20 +36,28 @@ Reusable, sanitized skills for AI agents (symlink or copy `skills/*` into `~/.ag
 | Skill | Scope |
 |---|---|
 | [skills/headscale-deploy](skills/headscale-deploy/SKILL.md) | New rollout from Phase 0 intake and 3-node pilot to multi-site production |
-| [skills/headscale-ops](skills/headscale-ops/SKILL.md) | Hub validation (`0.29.9`), upgrades, DERP/Headplane ops, `unattended-upgrades`, `subnet-router` migration, and [headscale-node-probe.py](skills/headscale-ops/scripts/headscale-node-probe.py) |
+| [skills/headscale-ops](skills/headscale-ops/SKILL.md) | Hub validation (`0.29.9`), upgrades, DERP/Headplane ops, `unattended-upgrades`, `subnet-router` migration, [headscale-audit.sh](skills/headscale-ops/scripts/headscale-audit.sh), and [headscale-node-probe.py](skills/headscale-ops/scripts/headscale-node-probe.py) |
 | [skills/tailscale-ops](skills/tailscale-ops/SKILL.md) | Node CLI triage, 4-layer isolation, `serve`/`funnel`, and [tailscale-health.sh](skills/tailscale-ops/scripts/tailscale-health.sh) |
+
+## Examples (`examples/`)
+
+Ready-to-use templates in [examples/](examples/README.md): `pilot-caddy/`, `hub-traefik-headplane/`, `edge-vps/`, `backups/` (`age` + Litestream), `systemd/` (`tailscale-ethtool.service`, `tailnet-canary.sh`), and `e2e-upgrade-test/`.
 
 ## Repository Structure
 
 ```text
 tailscale-self-hosted-guide/
+├── LICENSE            # MIT License
 ├── README.md          # English (primary)
 ├── README_RU.md       # Russian
 ├── QUICKSTART.md      # 3-node baseline rollout plan (EN)
 ├── Headscale.md       # Full deployment & operations guide (EN)
 ├── AGENTS.md          # AI-agent automation runbook (EN)
 ├── CHANGELOG.md       # Changelog (EN)
+├── examples/          # Copy-ready compose, Caddy, backup, systemd & E2E templates
 ├── skills/            # Reusable AI-agent skills (EN)
+├── scripts/           # Repository validation scripts
+├── tests/             # Unit tests for operational scripts
 └── ru/
     ├── QUICKSTART.md  # 3-node baseline rollout plan (RU)
     ├── Headscale.md   # Full deployment & operations guide (RU)

@@ -86,7 +86,7 @@
 - **Гейт перехода:** резолв `*.ts` и `*.intra` из мобильной сети, валидный TLS, внешний скан подтверждает закрытие `8080/9090/50443/3000/53`.
 
 ### Фаза 3: Харденинг и эксплуатация
-- Проверить реальные IP клиентов в логах (`trusted_proxies`), закрепить `ethtool` через `systemd`, настроить канарейку `tailscale ping --tsmp`, включить автообновление Linux-клиентов (`stable`), проверить восстановление SQLite из бэкапа, закрыть Security Gate.
+- Проверить реальные IP клиентов в логах (`trusted_proxies`), закрепить `ethtool` через `systemd`, настроить канарейку `tailscale ping --tsmp`, включить автообновление Linux-клиентов (`stable`), проверить восстановление SQLite из бэкапа, выполнить [headscale-audit.sh](skills/headscale-ops/scripts/headscale-audit.sh) и закрыть Security Gate.
 
 ### Фаза 4: Эскалация на большую инфраструктуру
 - Подключить дополнительные филиалы с уникальными CIDR; для критичных площадок поднять HA-пары `subnet-router` (`--accept-routes=false` на шлюзах, MSS clamping и `rp_filter=2` при site-to-site).

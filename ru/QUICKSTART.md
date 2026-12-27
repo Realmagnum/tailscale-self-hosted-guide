@@ -43,7 +43,8 @@ hs.example.com {
 server_url: https://hs.example.com
 listen_addr: 0.0.0.0:8080
 metrics_listen_addr: 0.0.0.0:9090
-trusted_proxies: ["127.0.0.1/32"]
+# Трафик с Caddy на хосте в bridge-контейнер приходит с адреса шлюза Docker-сети, а не с 127.0.0.1
+trusted_proxies: ["127.0.0.1/32", "172.28.0.0/24"]
 noise: {private_key_path: /var/lib/headscale/noise_private.key}
 prefixes: {v4: 100.64.0.0/10, v6: fd7a:115c:a1e0::/48}
 database:
@@ -86,6 +87,20 @@ services:
       - ./config:/etc/headscale
       - ./data:/var/lib/headscale
       - ./run:/var/run/headscale
+    healthcheck:
+      test: ["CMD", "headscale", "health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    networks:
+      - headscale-net
+
+networks:
+  headscale-net:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
 ```
 
 Запустите и проверьте:

@@ -1,0 +1,47 @@
+name: Validate Repository
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate repo links, LF, modes, parity, and examples
+        run: python3 scripts/validate_repo.py
+      - name: Run unit tests
+        run: python3 -m unittest discover -s tests -v
+      - name: Run shellcheck on all shell scripts
+        run: |
+          find skills ru/skills examples -name '*.sh' -print0 | xargs -0 shellcheck -S warning
+
+  headscale-config-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Docker Compose files
+        run: |
+          docker compose -f examples/pilot-caddy/compose.yaml config -q
+          docker compose -f examples/hub-traefik-headplane/compose.yaml config -q
+          docker compose -f examples/e2e-upgrade-test/compose.yaml config -q
+      - name: Validate examples with headscale:0.29.9 configtest and policy check
+        run: |
+          for dir in examples/pilot-caddy examples/hub-traefik-headplane; do
+            echo "=== Validating $dir ==="
+            tmp=$(mktemp -d)
+            mkdir -p "$tmp/config" "$tmp/data" "$tmp/run"
+            cp "$dir/config/config.yaml" "$dir/config/acl.hujson" "$tmp/config/"
+            chmod 777 "$tmp/data" "$tmp/run"
+            docker run --rm --network none \
+              -v "$tmp/config:/etc/headscale:ro" \
+              -v "$tmp/data:/var/lib/headscale" \
+              -v "$tmp/run:/var/run/headscale" \
+              headscale/headscale:0.29.9 configtest
+            rm -rf "$tmp"
+          done

@@ -1,0 +1,54 @@
+services:
+  headscale:
+    image: headscale/headscale:0.29.9
+    container_name: headscale
+    restart: unless-stopped
+    command: serve
+    ports:
+      - "3478:3478/udp"
+    volumes:
+      - ./config:/etc/headscale
+      - ./data:/var/lib/headscale
+      - ./run:/var/run/headscale
+    healthcheck:
+      test: ["CMD", "headscale", "health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    networks:
+      - proxy
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.headscale.rule=Host(`hs.example.com`)
+      - traefik.http.routers.headscale.entrypoints=websecure
+      - traefik.http.routers.headscale.tls.certresolver=le
+      - traefik.http.routers.headscale.priority=10
+      - traefik.http.services.headscale.loadbalancer.server.port=8080
+
+  headplane:
+    image: ghcr.io/tale/headplane:0.8.3
+    container_name: headplane
+    restart: unless-stopped
+    volumes:
+      - ./headplane/config.yaml:/etc/headplane/config.yaml:ro
+      - ./headplane/data:/var/lib/headplane
+      - ./config/config.yaml:/etc/headscale/config.yaml:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/admin/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks:
+      - proxy
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.headplane.rule=Host(`hs.example.com`) && PathPrefix(`/admin`)
+      - traefik.http.routers.headplane.entrypoints=websecure
+      - traefik.http.routers.headplane.tls.certresolver=le
+      - traefik.http.routers.headplane.priority=20
+      - traefik.http.services.headplane.loadbalancer.server.port=3000
+
+networks:
+  proxy:
+    external: true

@@ -17,6 +17,19 @@ Goal: connect servers across data centers, office subnets, and employee workstat
 | **Headplane** *(opt.)* | `0.8.x` | `0.8.3` | Full `0.29.x` compatibility, built-in protection against compromised eMudhra CAs (`0.8.2+`) |
 | **AdGuard Home** *(opt.)* | `v0.107.x` | `v0.107.79` | Used as split-DNS for `intra.example.com` |
 
+### Quick Navigation by Scenario
+
+| Scenario / Topic | Where |
+|---|---|
+| Compact **All-in-One** on one VPS | [Section 2](#2-infrastructure-preparation) & [Section 5](#option-b-split-dns-via-adguard-home-scalable) |
+| **OIDC** & **Windows / macOS / Mobile** onboarding | [Section 4](#4-access-node-enrollment--grants-policy) |
+| **Edge VPS** public ingress behind CGNAT/NAT | [Section 5](#publishing-selected-services-to-the-internet-edge-vps-pattern) & [examples/edge-vps](examples/edge-vps/Caddyfile) |
+| **Proxmox LXC / Docker** subnet router & MTU/GRO | [Section 6](#6-branch-subnets-subnet-router--egress-exit-node) |
+| **Headplane 0.8.3** web UI | [Section 7](#7-web-management-ui-headplane--optional) & [examples/hub-traefik-headplane](examples/hub-traefik-headplane/) |
+| **Backups (`age`), Litestream S3, & DR restore** | [Section 9](#backups--disaster-recovery-dr) & [examples/backups](examples/backups/) |
+| **Headscale `0.30.x`** upgrade & E2E rehearsal | [Section 9](#future-upgrade-notes-headscale-030x-from-v0300-beta1) & [examples/e2e-upgrade-test](examples/e2e-upgrade-test/) |
+| **4-layer isolation & Troubleshooting** | [Section 10](#10-acceptance--troubleshooting) |
+
 ---
 
 ## 1. Architecture: How Components Connect
@@ -129,9 +142,11 @@ metrics_listen_addr: 0.0.0.0:9090
 grpc_listen_addr: 127.0.0.1:50443
 grpc_allow_insecure: false
 
-# Replace with your proxy Docker network CIDR (keep 127.0.0.1/32 for host Caddy)
+# Bridge containers see host Caddy from the Docker bridge gateway IP, not 127.0.0.1.
+# 127.0.0.1/32 only applies to network_mode: host or bare-metal Headscale.
 trusted_proxies:
   - 127.0.0.1/32
+  - 172.28.0.0/24
   - 172.18.0.0/16
 
 noise:
@@ -239,6 +254,20 @@ services:
       - ./config:/etc/headscale
       - ./data:/var/lib/headscale
       - ./run:/var/run/headscale
+    healthcheck:
+      test: ["CMD", "headscale", "health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    networks:
+      - headscale-net
+
+networks:
+  headscale-net:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
 ```
 
 #### Option 2: Existing Traefik (Docker network `proxy`)
@@ -256,6 +285,12 @@ services:
       - ./config:/etc/headscale
       - ./data:/var/lib/headscale
       - ./run:/var/run/headscale
+    healthcheck:
+      test: ["CMD", "headscale", "health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
     networks:
       - proxy
     labels:
@@ -359,6 +394,22 @@ docker compose -f /opt/headscale/compose.yaml kill -s HUP headscale
 
 > **OIDC groups caveat:** Headscale supports user authentication via OIDC (Keycloak, Authentik, Entra ID, Google), **but OIDC groups for ACLs/grants are not implemented yet** (planned for the `v0.33` milestone). Keep `groups` defined in `acl.hujson`.
 
+Minimal `oidc:` block for `/opt/headscale/config/config.yaml` (`0.29.9`):
+
+```yaml
+oidc:
+  only_start_if_oidc_is_available: false   # keep false so temporary IdP outages do not block Headscale startup
+  issuer: "https://auth.example.com/application/o/headscale/"
+  client_id: "headscale"
+  client_secret_path: /etc/headscale/oidc_secret
+  expiry: 180d
+  use_expiry_from_token: false
+  allowed_domains: ["example.com"]
+  pkce:
+    enabled: true
+    method: S256
+```
+
 ### Enrolling Servers & Clients
 
 Install the Tailscale client (strictly **stable** channel, even minor versions). On Linux, enable the service: `sudo systemctl enable --now tailscaled`.
@@ -376,11 +427,18 @@ sudo systemctl enable --now tailscaled
 # curl -fsSL https://tailscale.com/install.sh -o install-tailscale.sh && less install-tailscale.sh && sudo sh install-tailscale.sh
 ```
 
+**Windows, macOS, iOS & Android:**
+- **Windows:** run `tailscale login --login-server=https://hs.example.com`. For fleet/GPO rollout, set `REG_SZ` `LoginURL` = `https://hs.example.com` under `HKLM\SOFTWARE\Tailscale IPN`.
+- **macOS:** Option-click the menu bar icon → **Debug → Custom Login Server**, or run `defaults write io.tailscale.ipn.macos ControlURL https://hs.example.com` (Standalone pkg uses `io.tailscale.ipn.macsys` or an MDM profile).
+- **iOS / Android:** open the sign-in menu → **Use alternate server** → `https://hs.example.com` (requires a publicly trusted TLS certificate on `hs.example.com`; self-signed certs fail on mobile).
+
 **Method A: Pre-auth key (for servers and automation)**
 
 ```bash
 # On hub: single-use key for a tagged server (--user not needed; tag comes from the key)
 hs preauthkeys create --tags tag:srv --expiration 1h
+# For CI runners or short-lived containers that should auto-remove on stop, add --ephemeral:
+hs preauthkeys create --ephemeral --tags tag:srv --expiration 1h
 
 # On server wiki-01 (--advertise-tags is not needed with a tagged authkey; it is required for interactive login)
 sudo tailscale up --login-server=https://hs.example.com --hostname=wiki-01 --authkey=<PREAUTH_KEY>
@@ -562,6 +620,7 @@ Internet (HTTPS :443) ──► Edge VPS (Caddy, tag:edge) ══ WireGuard tail
    - Keep public service hostnames (`app.example.com`) separate from `ts.example.com` and internal-only `intra.example.com`.
    - Bind backend services on `tag:srv` to `100.64.0.2` (not `0.0.0.0`) when the local LAN is untrusted, and configure the app to trust `X-Forwarded-For` only from the edge VPS Tailscale IP.
    - `not remote_ip 100.64.0.0/10` works only when Caddy receives traffic directly (no CDN proxy in front) or after configuring `trusted_proxies` in Caddy.
+   - **Admin access trap:** opening `https://app.example.com/admin/` over public DNS sends traffic through the internet, so Caddy sees your ISP IP and returns `403` even with Tailscale connected. To reach `@tailnetOnly` paths, either override `app.example.com → <edge-tailscale-ip>` in internal split-DNS or expose admin paths on `app.intra.example.com`. Ready-to-use template: [examples/edge-vps/Caddyfile](examples/edge-vps/Caddyfile).
 
 ---
 
@@ -598,8 +657,8 @@ By default, the gateway performs SNAT: LAN devices see traffic coming from the g
   NETDEV=$(ip -o route show default | awk '{print $5}' | head -n1)
   sudo ethtool -K "$NETDEV" rx-udp-gro-forwarding on rx-gro-list off
   ```
-  `ethtool` settings reset on reboot and `networkd-dispatcher` is often missing on minimal OS/LXCs — persist via a `systemd` unit `/etc/systemd/system/tailscale-ethtool.service` (`Type=oneshot`, `After=network-online.target`).
-- **MTU / PMTUD in site-to-site:** `tailscale0` uses MTU `1280` vs. LAN `1500`. If an intermediate firewall drops ICMP `Fragmentation Needed`, small packets work while HTTPS/SSH stall. Enable TCP MSS clamping:
+  `ethtool` settings reset on reboot and `networkd-dispatcher` is often missing on minimal OS/LXCs — persist via a `systemd` unit `/etc/systemd/system/tailscale-ethtool.service` (`Type=oneshot`, `After=network-online.target`; template: [examples/systemd/tailscale-ethtool.service](examples/systemd/tailscale-ethtool.service)).
+- **MTU / PMTUD in site-to-site:** `tailscale0` uses MTU `1280` vs. LAN `1500`. If an intermediate firewall drops ICMP `Fragmentation Needed`, small packets work while HTTPS/SSH stall. Enable TCP MSS clamping and persist it (`iptables-persistent` / `netfilter-persistent save`, or `nftables` `tcp flags syn tcp option maxseg size set rt mtu`):
   ```bash
   sudo iptables -t mangle -A FORWARD -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu
   ```
@@ -630,6 +689,8 @@ For high availability, deploy a second gateway in the same branch advertising `1
    ```
 4. On the client: `sudo tailscale set --exit-node=<exit-ip> --exit-node-allow-lan-access`.
 
+> **IPv6 / NAT64 note:** only publish an `AAAA` record for `hs.example.com` when both `:443/tcp` and STUN `:3478/udp` (`derp.server.ipv6`) are reachable over IPv6; otherwise IPv6-only mobile networks fail STUN and fall back to DERP. If routing IPv6 via an exit node, configure IPv6 masquerading (`ip6tables`/`nftables`) alongside IPv4.
+
 ---
 
 ## 7. Web Management UI (Headplane — Optional)
@@ -659,6 +720,31 @@ Headplane (`0.8.3`) provides a web console for nodes, keys, and routes.
    integration:
      docker:
        enabled: false
+   ```
+   Add `headplane` to `/opt/headscale/compose.yaml` (full Traefik + Headplane example: [examples/hub-traefik-headplane](examples/hub-traefik-headplane/)):
+   ```yaml
+     headplane:
+       image: ghcr.io/tale/headplane:0.8.3
+       container_name: headplane
+       restart: unless-stopped
+       ports:
+         - "127.0.0.1:3000:3000"   # omit ports: when using Traefik on the shared proxy network
+       volumes:
+         - ./headplane/config.yaml:/etc/headplane/config.yaml:ro
+         - ./headplane/data:/var/lib/headplane
+         - ./config/config.yaml:/etc/headscale/config.yaml:ro
+       healthcheck:
+         test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/admin/healthz"]
+         interval: 30s
+         timeout: 5s
+         retries: 3
+   ```
+   For Host Caddy, route `/admin*` inside `hs.example.com { ... }` before the default `reverse_proxy 127.0.0.1:8080`:
+   ```caddyfile
+   handle /admin* {
+       # Restrict to trusted admin IPs or wrap with basic_auth / proxy SSO
+       reverse_proxy 127.0.0.1:3000
+   }
    ```
 3. **Headplane Security:**
    - Keep `integration.docker.enabled: false` and **do not mount `/var/run/docker.sock`** — Docker socket access equals `root` on the host.
@@ -695,6 +781,8 @@ Headplane (`0.8.3`) provides a web console for nodes, keys, and routes.
 - [ ] `config.yaml` sets `trusted_proxies`, `verify_clients: true`, `logtail.enabled: false`.
 - [ ] `config/` and `data/` backups verified by a test restore.
 
+Run [headscale-audit.sh](skills/headscale-ops/scripts/headscale-audit.sh) on the hub for an automated read-only check of this gate.
+
 ---
 
 ## 9. Operations, Upgrades, Backups & Resilience
@@ -706,8 +794,7 @@ Headplane (`0.8.3`) provides a web console for nodes, keys, and routes.
 - **Tailscale clients:** stay on **stable**. Version skew between an older Headscale and newer client can break WireGuard handshakes while the control plane looks healthy. On Linux, enable automatic package updates with rollback and `apt-mark hold` on `tailscaled` failure (or `unattended-upgrades` via `/etc/apt/apt.conf.d/51unattended-upgrades-tailscale`):
   ```apt
   Unattended-Upgrade::Origins-Pattern {
-      "site=pkgs.tailscale.com";
-      "origin=Tailscale";
+      "origin=Tailscale,site=pkgs.tailscale.com";
   };
   ```
   Keep Windows and macOS workstations within one minor version of `stable`.
@@ -722,7 +809,7 @@ Headplane (`0.8.3`) provides a web console for nodes, keys, and routes.
 3. Upgrade all Tailscale clients to at least `v1.86.0`.
 4. Ensure all nodes hold addresses inside `100.64.0.0/10` and `fd7a:115c:a1e0::/48` (run `headscale nodes backfillips` on `0.29` if you ever changed `prefixes` — the command is removed in `0.30`).
 5. Pre-validate your config with the `0.30` binary without stopping the server: `headscale check all /etc/headscale/config.yaml`. `0.30` enforces strict typed config — unknown or removed keys halt startup.
-6. Rehearse the upgrade in a disposable Docker Compose sandbox: start `0.29.9` with two test Tailscale containers, snapshot `users`/`nodes`/`machine_key`/`node_key`/IPs, switch to the target `0.30.x` image, and verify nodes stay `online`, keys/IPs match, and `tailscale ping` + `ping` succeed.
+6. Rehearse the upgrade in a disposable Docker Compose sandbox: start `0.29.9` with two test Tailscale containers, snapshot `users`/`nodes`/`machine_key`/`node_key`/IPs, switch to the target `0.30.x` image, and verify nodes stay `online`, keys/IPs match, and `tailscale ping` + `ping` succeed (ready-to-run harness: [examples/e2e-upgrade-test](examples/e2e-upgrade-test/)).
 
 **Key breaking changes:**
 - **Complete CLI rewrite with no deprecation period:** `--identifier`, `--name`, `--prefix`, `--auth-id`, `-f` are removed; `--expiration` becomes `--expiry`. The CLI refuses to talk to a server of a different major/minor version, and `-o json` fields are renamed.
@@ -747,7 +834,7 @@ Headplane (`0.8.3`) provides a web console for nodes, keys, and routes.
 
 Critical files: `/opt/headscale/config/` (`config.yaml`, `acl.hujson`) and `/opt/headscale/data/` (`db.sqlite`, `noise_private.key`, `derp_server_private.key`). Losing `noise_private.key` forces re-registering every node.
 
-For a consistent live SQLite backup, use `.backup` instead of `cp` (direct file reads or `cp` during writes can cause `database is locked` or corrupt snapshots). Encrypt the entire bundle — including the SQLite snapshot — with `age` and keep 14 days of local retention (`/usr/local/sbin/headscale-backup.sh`):
+For a consistent live SQLite backup, use `.backup` instead of `cp` (direct file reads or `cp` during writes can cause `database is locked` or corrupt snapshots). Install `sqlite3` and `age`, verify `PRAGMA integrity_check` on the snapshot, encrypt the entire bundle, and keep 14 days of local retention (`/usr/local/sbin/headscale-backup.sh`, template: [examples/backups/headscale-backup.sh](examples/backups/headscale-backup.sh)):
 
 ```bash
 #!/bin/sh
@@ -760,6 +847,7 @@ trap 'rm -rf "$TMPDIR"' EXIT
 
 mkdir -p "$DEST"
 sqlite3 /opt/headscale/data/db.sqlite ".backup '$TMPDIR/db.sqlite'"
+sqlite3 "$TMPDIR/db.sqlite" "PRAGMA integrity_check;" | grep -qx ok
 tar -czf - \
   -C "$TMPDIR" db.sqlite \
   -C /opt/headscale/config config.yaml acl.hujson \
@@ -769,7 +857,14 @@ tar -czf - \
 find "$DEST" -type f -name 'headscale-*.tar.gz.age' -mtime +14 -delete
 ```
 
-Run nightly via a `systemd` timer or `cron`, ship encrypted archives off-host, and test a restore on a disposable machine. If the VPS dies, provision a new server, point `hs.example.com` to it, restore `config/` and `data/` — nodes reconnect automatically.
+Run nightly via a `systemd` timer or `cron`, ship encrypted archives off-host, and test a restore on a disposable machine.
+
+**Restore procedure (critical WAL rule):**
+1. Stop Headscale: `docker compose -f /opt/headscale/compose.yaml down`.
+2. Decrypt the archive into a temporary directory (`age -d -i /path/to/key.txt ... | tar -xzf - -C "$TMPDIR"`).
+3. **Remove old `db.sqlite-wal` and `db.sqlite-shm`** from `/opt/headscale/data/` before copying the restored `db.sqlite` (leaving stale WAL/SHM files corrupts the database on startup).
+4. Enforce permissions (`chmod 700 /opt/headscale/data && chmod 600 /opt/headscale/data/*.key`) and validate (`docker compose run --rm headscale configtest`).
+5. Start Headscale (`docker compose up -d`) and verify `curl -fsS https://hs.example.com/health`.
 
 **Continuous SQLite replication (Litestream → S3):** when you need RPO in seconds/minutes instead of nightly snapshots (or run on ephemeral/PaaS platforms), attach **Litestream** to stream SQLite WAL continuously to 1–2 S3-compatible buckets:
 

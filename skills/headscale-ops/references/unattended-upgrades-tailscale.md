@@ -12,10 +12,11 @@ Create `/etc/apt/apt.conf.d/51unattended-upgrades-tailscale` (`root:root`, `0644
 
 ```apt
 Unattended-Upgrade::Origins-Pattern {
-    "site=pkgs.tailscale.com";
-    "origin=Tailscale";
+    "origin=Tailscale,site=pkgs.tailscale.com";
 };
 ```
+
+Separate lines in `Origins-Pattern` are ORed; comma-separated tokens on a single line are ANDed.
 
 Ensure `unattended-upgrades` is installed and `/etc/apt/apt.conf.d/20auto-upgrades` enables periodic runs:
 

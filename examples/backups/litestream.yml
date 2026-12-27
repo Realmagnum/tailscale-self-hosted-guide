@@ -1,0 +1,11 @@
+dbs:
+  - path: /opt/headscale/data/db.sqlite
+    replicas:
+      - name: s3-primary
+        type: s3
+        bucket: headscale-backups
+        path: headscale
+        endpoint: https://s3.example.com
+        region: us-east-1
+        snapshot-interval: 1h
+        retention: 24h

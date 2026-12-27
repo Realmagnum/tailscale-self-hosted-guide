@@ -1,0 +1,12 @@
+{
+  "tagOwners": {
+    "tag:router": ["admin@"]
+  },
+  "grants": [
+    {
+      "src": ["admin@"],
+      "dst": ["10.42.0.0/24"],
+      "ip": ["tcp:22", "tcp:443"]
+    }
+  ]
+}

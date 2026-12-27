@@ -1,0 +1,20 @@
+http://hs.example.com {
+    handle /generate_204 {
+        respond 204
+    }
+    handle * {
+        redir https://{host}{uri}
+    }
+}
+
+hs.example.com {
+    # Uncomment if Headplane is enabled on 127.0.0.1:3000:
+    # handle /admin* {
+    #     reverse_proxy 127.0.0.1:3000
+    # }
+
+    reverse_proxy 127.0.0.1:8080 {
+        header_up True-Client-IP {remote_host}
+        header_up X-Real-IP {remote_host}
+    }
+}

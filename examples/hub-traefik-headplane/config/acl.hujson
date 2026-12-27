@@ -1,0 +1,35 @@
+{
+  "tagOwners": {
+    "tag:srv": ["infra@"],
+    "tag:dns": ["infra@"],
+    "tag:router": ["infra@"],
+    "tag:exit": ["infra@"],
+    "tag:edge": ["infra@"]
+  },
+  "groups": {
+    "group:admins": ["infra@"],
+    "group:users": ["anna@"]
+  },
+  "grants": [
+    {
+      "src": ["group:admins"],
+      "dst": ["tag:srv", "tag:dns", "tag:router", "tag:exit", "tag:edge"],
+      "ip": ["*"]
+    },
+    {
+      "src": ["group:users"],
+      "dst": ["tag:srv"],
+      "ip": ["tcp:443"]
+    },
+    {
+      "src": ["group:users"],
+      "dst": ["tag:dns"],
+      "ip": ["udp:53", "tcp:53"]
+    },
+    {
+      "src": ["tag:edge"],
+      "dst": ["tag:srv"],
+      "ip": ["tcp:5678", "tcp:8080"]
+    }
+  ]
+}

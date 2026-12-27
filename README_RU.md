@@ -1,5 +1,12 @@
 # Self-Hosted Tailscale на базе Headscale
 
+[![Languages: EN | RU](https://img.shields.io/badge/Languages-English_%7C_%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-blue.svg)](README.md)
+[![Headscale: 0.29.x](https://img.shields.io/badge/Headscale-0.29.9-green.svg)](ru/Headscale.md)
+[![Headplane: 0.8.x](https://img.shields.io/badge/Headplane-0.8.3-green.svg)](ru/Headscale.md)
+[![Tailscale: stable](https://img.shields.io/badge/Tailscale-stable-blue.svg)](ru/Headscale.md)
+[![CI](https://github.com/Realmagnum/tailscale-self-hosted-guide/actions/workflows/validate.yml/badge.svg)](https://github.com/Realmagnum/tailscale-self-hosted-guide/actions/workflows/validate.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 🌐 [English version](README.md) · **Русский**
 
 Практическое руководство по развёртыванию и эксплуатации частной сети **Headscale + Tailscale** для объединения офисов, серверов и удалённых рабочих станций: внутренние HTTPS-сервисы на собственном поддомене, встроенный или распределённый DERP, маршрутизация филиалов, безопасность, диагностика и автоматизация через AI-агентов.
@@ -29,8 +36,35 @@
 | Скилл | Назначение |
 |---|---|
 | [ru/skills/headscale-deploy](ru/skills/headscale-deploy/SKILL.md) | Развёртывание новой сети с нуля: анкета Фазы 0, пилот и эскалация |
-| [ru/skills/headscale-ops](ru/skills/headscale-ops/SKILL.md) | Валидация (`0.29.9`), обновления, DERP/Headplane, `unattended-upgrades`, перенос `subnet-router` и [headscale-node-probe.py](ru/skills/headscale-ops/scripts/headscale-node-probe.py) |
+| [ru/skills/headscale-ops](ru/skills/headscale-ops/SKILL.md) | Валидация (`0.29.9`), обновления, DERP/Headplane, `unattended-upgrades`, перенос `subnet-router`, [headscale-audit.sh](ru/skills/headscale-ops/scripts/headscale-audit.sh) и [headscale-node-probe.py](ru/skills/headscale-ops/scripts/headscale-node-probe.py) |
 | [ru/skills/tailscale-ops](ru/skills/tailscale-ops/SKILL.md) | Диагностика через CLI, 4-слойная локализация, `serve`/`funnel` и [tailscale-health.sh](ru/skills/tailscale-ops/scripts/tailscale-health.sh) |
+
+## Шаблоны (`examples/`)
+
+Готовые конфиги и скрипты в [examples/](examples/README.md): `pilot-caddy/`, `hub-traefik-headplane/`, `edge-vps/`, `backups/` (`age` + Litestream), `systemd/` (`tailscale-ethtool.service`, `tailnet-canary.sh`) и `e2e-upgrade-test/`.
+
+## Структура репозитория
+
+```text
+tailscale-self-hosted-guide/
+├── LICENSE            # Лицензия MIT
+├── README.md          # Английская версия (основная)
+├── README_RU.md       # Русская версия
+├── QUICKSTART.md      # Базовый контур из 3 узлов (EN)
+├── Headscale.md       # Полное руководство (EN)
+├── AGENTS.md          # Инструкция для AI-агентов (EN)
+├── CHANGELOG.md       # История изменений (EN)
+├── examples/          # Готовые шаблоны compose, Caddy, бэкапов, systemd и E2E
+├── skills/            # Скиллы для AI-агентов (EN)
+├── scripts/           # Скрипты валидации репозитория
+├── tests/             # Unit-тесты операционных скриптов
+└── ru/
+    ├── QUICKSTART.md  # Базовый контур из 3 узлов (RU)
+    ├── Headscale.md   # Полное руководство (RU)
+    ├── AGENTS.md      # Инструкция для AI-агентов (RU)
+    ├── CHANGELOG.md   # История изменений (RU)
+    └── skills/        # Скиллы для AI-агентов (RU)
+```
 
 ## Целевые версии
 
