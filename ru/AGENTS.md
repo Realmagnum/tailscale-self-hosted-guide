@@ -92,6 +92,7 @@
 - Подключить дополнительные филиалы с уникальными CIDR; для критичных площадок поднять HA-пары `subnet-router` (`--accept-routes=false` на шлюзах, MSS clamping и `rp_filter=2` при site-to-site).
 - Добавить второй split-DNS в другой локации и отдельные multi-region `derper` (`900–999`, `-verify-client-url`).
 - Перевести пользователей на OIDC + MFA, провести cold-standby DR-тест, зафиксировать готовность к будущему `0.30.x`.
+- Для GitOps `acl.hujson` с `"tests"`, zero-touch `cloud-init`/`Ansible`/`Terraform`, Kubernetes sidecar/`tsnet`, алертов Prometheus, `NETMAP` при пересечении LAN и шардирования 250–1000+ узлов используйте [ru/ADVANCED.md](ADVANCED.md).
 
 ---
 

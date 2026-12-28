@@ -1,0 +1,20 @@
+name: E2E Upgrade Rehearsal
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_image:
+        description: "Target Headscale Docker image"
+        required: false
+        default: "headscale/headscale:0.29.9"
+  schedule:
+    - cron: "0 4 * * 1"
+
+jobs:
+  e2e-rehearsal:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run E2E upgrade rehearsal
+        run: |
+          bash examples/e2e-upgrade-test/rehearsal.sh "${{ inputs.target_image || 'headscale/headscale:0.29.9' }}"

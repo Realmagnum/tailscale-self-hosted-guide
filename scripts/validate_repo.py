@@ -94,7 +94,7 @@ def check_lf_and_modes() -> list[str]:
 
 def check_en_ru_parity() -> list[str]:
     errors: list[str] = []
-    for rel in ("Headscale.md", "QUICKSTART.md", "AGENTS.md", "CASE_STUDIES.md"):
+    for rel in ("Headscale.md", "QUICKSTART.md", "AGENTS.md", "CASE_STUDIES.md", "ADVANCED.md"):
         en_h2 = [l for l in (ROOT / rel).read_text(encoding="utf-8").splitlines() if l.startswith("## ")]
         ru_h2 = [l for l in (ROOT / "ru" / rel).read_text(encoding="utf-8").splitlines() if l.startswith("## ")]
         if len(en_h2) != len(ru_h2):
@@ -117,12 +117,33 @@ def check_examples() -> list[str]:
     return errors
 
 
+def check_version_pins() -> list[str]:
+    errors: list[str] = []
+    for rel in ("README.md", "README_RU.md", "Headscale.md", "ru/Headscale.md", "AGENTS.md", "ru/AGENTS.md"):
+        text = (ROOT / rel).read_text(encoding="utf-8")
+        for pin in ("0.29.9", "0.8.3", "v0.107.79"):
+            if pin not in text:
+                errors.append(f"Pinned version {pin} missing in {rel}")
+    return errors
+
+
+def check_shared_scripts() -> list[str]:
+    errors: list[str] = []
+    en = ROOT / "skills" / "tailscale-ops" / "scripts" / "tailscale-health.sh"
+    ru = ROOT / "ru" / "skills" / "tailscale-ops" / "scripts" / "tailscale-health.sh"
+    if en.read_bytes() != ru.read_bytes():
+        errors.append("Shared script tailscale-health.sh differs between EN and RU")
+    return errors
+
+
 def main() -> int:
     all_errors = (
         check_markdown_links()
         + check_lf_and_modes()
         + check_en_ru_parity()
         + check_examples()
+        + check_version_pins()
+        + check_shared_scripts()
     )
     if all_errors:
         for err in all_errors:

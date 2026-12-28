@@ -1,0 +1,42 @@
+---
+# Minimal Ansible playbook for Debian/Ubuntu Tailscale enrollment to Headscale.
+# Inventory example (manage over MagicDNS once enrolled):
+#   [servers]
+#   wiki-01 ansible_host=wiki-01.ts.example.com
+- name: Install and enroll Tailscale (stable)
+  hosts: all
+  become: true
+  vars:
+    headscale_url: "https://hs.example.com"
+    tailscale_authkey: "{{ lookup('env', 'TS_AUTHKEY') }}"
+
+  tasks:
+    - name: Install Tailscale apt key
+      ansible.builtin.get_url:
+        url: "https://pkgs.tailscale.com/stable/{{ ansible_distribution | lower }}/{{ ansible_distribution_release }}.noarmor.gpg"
+        dest: /usr/share/keyrings/tailscale-archive-keyring.gpg
+        mode: "0644"
+
+    - name: Add Tailscale apt repository
+      ansible.builtin.get_url:
+        url: "https://pkgs.tailscale.com/stable/{{ ansible_distribution | lower }}/{{ ansible_distribution_release }}.tailscale-keyring.list"
+        dest: /etc/apt/sources.list.d/tailscale.list
+        mode: "0644"
+
+    - name: Install tailscale package
+      ansible.builtin.apt:
+        name: tailscale
+        state: present
+        update_cache: true
+
+    - name: Ensure tailscaled is running
+      ansible.builtin.systemd:
+        name: tailscaled
+        enabled: true
+        state: started
+
+    - name: Connect node to Headscale
+      ansible.builtin.command:
+        cmd: "tailscale up --login-server={{ headscale_url }} --authkey={{ tailscale_authkey }}"
+      changed_when: false
+      no_log: true

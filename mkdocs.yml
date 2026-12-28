@@ -1,0 +1,61 @@
+site_name: Self-Hosted Tailscale on Headscale
+site_description: Production guide, 3-node quickstart, advanced DevOps/scale track, and AI-agent runbook for Headscale 0.29.x + Tailscale
+site_url: https://realmagnum.github.io/tailscale-self-hosted-guide/
+repo_url: https://github.com/Realmagnum/tailscale-self-hosted-guide
+repo_name: Realmagnum/tailscale-self-hosted-guide
+
+docs_dir: .
+exclude_docs: |
+  .github/
+  scripts/
+  tests/
+  site/
+  examples/pilot-caddy/config/
+  examples/hub-traefik-headplane/config/
+  examples/hub-traefik-headplane/headplane/
+  examples/e2e-upgrade-test/config/
+
+theme:
+  name: material
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - content.code.copy
+    - search.suggest
+    - search.highlight
+  palette:
+    - scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - scheme: slate
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+nav:
+  - English:
+      - Overview: README.md
+      - "Track 1: Quickstart": QUICKSTART.md
+      - "Track 2: Core Guide": Headscale.md
+      - "Track 3: Advanced": ADVANCED.md
+      - Case Studies & Scenarios: CASE_STUDIES.md
+      - AI-Agent Runbook: AGENTS.md
+      - Examples: examples/README.md
+      - Skills:
+          - headscale-deploy: skills/headscale-deploy/SKILL.md
+          - headscale-ops: skills/headscale-ops/SKILL.md
+          - tailscale-ops: skills/tailscale-ops/SKILL.md
+      - Changelog: CHANGELOG.md
+  - Русский:
+      - Обзор: README_RU.md
+      - "Трек 1: Быстрый старт": ru/QUICKSTART.md
+      - "Трек 2: Основной гайд": ru/Headscale.md
+      - "Трек 3: Продвинутый": ru/ADVANCED.md
+      - Кейсы и сценарии: ru/CASE_STUDIES.md
+      - Инструкция AI-агентам: ru/AGENTS.md
+      - Скиллы:
+          - headscale-deploy: ru/skills/headscale-deploy/SKILL.md
+          - headscale-ops: ru/skills/headscale-ops/SKILL.md
+          - tailscale-ops: ru/skills/tailscale-ops/SKILL.md
+      - История изменений: ru/CHANGELOG.md

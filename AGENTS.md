@@ -92,6 +92,7 @@ Present a plan to the customer for approval containing:
 - Onboard additional branches with unique CIDRs; deploy HA `subnet-router` pairs (`--accept-routes=false` on routers, MSS clamping and `rp_filter=2` for site-to-site).
 - Add a secondary split-DNS in another location and standalone multi-region `derper` nodes (`900–999`, `-verify-client-url`).
 - Migrate users to OIDC + MFA, run a cold-standby DR drill, and document readiness for future `0.30.x`.
+- For GitOps `acl.hujson` `"tests"`, zero-touch `cloud-init`/`Ansible`/`Terraform`, Kubernetes sidecars/`tsnet`, Prometheus alerts, `NETMAP` overlapping LANs, or 250–1,000+ node sharding, follow [ADVANCED.md](ADVANCED.md).
 
 ---
 

@@ -1,0 +1,17 @@
+#cloud-config
+# Zero-touch Tailscale node enrollment for Headscale 0.29.x
+package_update: true
+packages:
+  - curl
+
+runcmd:
+  - |
+    . /etc/os-release
+    curl -fsSL "https://pkgs.tailscale.com/stable/${ID}/${VERSION_CODENAME}.noarmor.gpg" \
+      -o /usr/share/keyrings/tailscale-archive-keyring.gpg
+    curl -fsSL "https://pkgs.tailscale.com/stable/${ID}/${VERSION_CODENAME}.tailscale-keyring.list" \
+      -o /etc/apt/sources.list.d/tailscale.list
+    apt-get update
+    DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get install -y tailscale
+    systemctl enable --now tailscaled
+    tailscale up --login-server=https://hs.example.com --authkey=PREAUTH_KEY_HERE

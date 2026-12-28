@@ -13,13 +13,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Validate repo links, LF, modes, parity, and examples
+      - name: Validate repo links, LF, modes, parity, pins, and examples
         run: python3 scripts/validate_repo.py
       - name: Run unit tests
         run: python3 -m unittest discover -s tests -v
       - name: Run shellcheck on all shell scripts
         run: |
           find skills ru/skills examples -name '*.sh' -print0 | xargs -0 shellcheck -S warning
+      - name: Build MkDocs documentation site
+        run: |
+          pip install --quiet mkdocs-material
+          mkdocs build --strict
 
   headscale-config-validate:
     runs-on: ubuntu-latest
@@ -30,10 +34,10 @@ jobs:
           docker compose -f examples/pilot-caddy/compose.yaml config -q
           docker compose -f examples/hub-traefik-headplane/compose.yaml config -q
           docker compose -f examples/e2e-upgrade-test/compose.yaml config -q
-      - name: Validate examples with headscale:0.29.9 configtest and policy check
+      - name: Validate examples with headscale:0.29.9 configtest
         run: |
           for dir in examples/pilot-caddy examples/hub-traefik-headplane; do
-            echo "=== Validating $dir ==="
+            echo "=== Configtest $dir ==="
             tmp=$(mktemp -d)
             mkdir -p "$tmp/config" "$tmp/data" "$tmp/run"
             cp "$dir/config/config.yaml" "$dir/config/acl.hujson" "$tmp/config/"
@@ -45,3 +49,25 @@ jobs:
               headscale/headscale:0.29.9 configtest
             rm -rf "$tmp"
           done
+      - name: Validate acl.hujson policies with live headscale:0.29.9 policy check
+        run: |
+          tmp=$(mktemp -d)
+          mkdir -p "$tmp/config" "$tmp/data" "$tmp/run"
+          cp examples/pilot-caddy/config/config.yaml "$tmp/config/config.yaml"
+          cp examples/pilot-caddy/config/acl.hujson "$tmp/config/acl.hujson"
+          cp examples/hub-traefik-headplane/config/acl.hujson "$tmp/config/hub-acl.hujson"
+          cp examples/gitops-acl/acl.hujson "$tmp/config/gitops-acl.hujson"
+          chmod 777 "$tmp/data" "$tmp/run"
+          docker run -d --name hs-policy-ci \
+            -v "$tmp/config:/etc/headscale:ro" \
+            -v "$tmp/data:/var/lib/headscale" \
+            -v "$tmp/run:/var/run/headscale" \
+            headscale/headscale:0.29.9 serve
+          trap 'docker rm -f hs-policy-ci >/dev/null 2>&1 || true; rm -rf "$tmp"' EXIT
+          sleep 3
+          docker exec hs-policy-ci headscale users create admin
+          docker exec hs-policy-ci headscale users create infra
+          docker exec hs-policy-ci headscale users create anna
+          docker exec hs-policy-ci headscale policy check -f /etc/headscale/acl.hujson
+          docker exec hs-policy-ci headscale policy check -f /etc/headscale/hub-acl.hujson
+          docker exec hs-policy-ci headscale policy check -f /etc/headscale/gitops-acl.hujson

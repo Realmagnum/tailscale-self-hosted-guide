@@ -28,12 +28,15 @@
 
 ## Документы
 
+Три самодостаточных трека по нарастанию сложности: **Трек 1 (Быстрый старт)** → **Трек 2 (Базовый прод)** → **Трек 3 (Продвинутый)**, а также **Кейсы** и **Инструкция для AI-агентов**.
+
 | Документ | Назначение |
 |---|---|
-| [ru/QUICKSTART.md](ru/QUICKSTART.md) | Краткий план базового контура (30–60 мин): 1 хаб VPS + 1 клиент + 1 subnet-router в офисную LAN |
-| [ru/Headscale.md](ru/Headscale.md) | Полное руководство: архитектура, DNS, филиалы, Headplane, безопасность, обновления (`0.29.x` → `0.30.x`) и Troubleshooting |
-| [ru/AGENTS.md](ru/AGENTS.md) | Инструкция для AI-агентов: анкета сбора вводных, формат плана, пофазное развёртывание и откат |
+| [ru/QUICKSTART.md](ru/QUICKSTART.md) | **Трек 1** — краткий план базового контура (30–60 мин): 1 хаб VPS + 1 клиент + 1 subnet-router в офисную LAN |
+| [ru/Headscale.md](ru/Headscale.md) | **Трек 2** — самодостаточное основное руководство: DNS, OIDC, Edge VPS, филиалы, Headplane, ИБ, бэкапы и Troubleshooting |
+| [ru/ADVANCED.md](ru/ADVANCED.md) | **Трек 3** — DevOps GitOps/`tests`, `cloud-init`/Ansible/Terraform, Kubernetes/`tsnet`, Prometheus/аудит, HA и масштаб 250–1000+ узлов |
 | [ru/CASE_STUDIES.md](ru/CASE_STUDIES.md) | Реальные продакшен-кейсы (1000+ узлов) и типовые сценарии для `Headscale 0.29.x` |
+| [ru/AGENTS.md](ru/AGENTS.md) | Инструкция для AI-агентов: анкета сбора вводных, формат плана, пофазное развёртывание и откат |
 | [ru/CHANGELOG.md](ru/CHANGELOG.md) | История изменений |
 
 ## Проекты экосистемы
@@ -69,6 +72,7 @@ tailscale-self-hosted-guide/
 ├── QUICKSTART.md      # Базовый контур из 3 узлов (EN)
 ├── Headscale.md       # Полное руководство (EN)
 ├── AGENTS.md          # Инструкция для AI-агентов (EN)
+├── ADVANCED.md        # Трек 3: DevOps, K8s, наблюдаемость и масштаб (EN)
 ├── CASE_STUDIES.md    # Продакшен-кейсы и сценарии (EN)
 ├── CHANGELOG.md       # История изменений (EN)
 ├── examples/          # Готовые шаблоны compose, Caddy, бэкапов, systemd и E2E
@@ -79,6 +83,7 @@ tailscale-self-hosted-guide/
     ├── QUICKSTART.md  # Базовый контур из 3 узлов (RU)
     ├── Headscale.md   # Полное руководство (RU)
     ├── AGENTS.md      # Инструкция для AI-агентов (RU)
+    ├── ADVANCED.md    # Трек 3: DevOps, K8s, наблюдаемость и масштаб (RU)
     ├── CASE_STUDIES.md # Продакшен-кейсы и сценарии (RU)
     ├── CHANGELOG.md   # История изменений (RU)
     └── skills/        # Скиллы для AI-агентов (RU)
@@ -90,5 +95,9 @@ tailscale-self-hosted-guide/
 - **Клиенты Tailscale:** `stable` (`≥ 1.104.4`; порог протокола `v1.80.0` для Headscale `0.29.6+`)
 - **Обратный прокси:** `Caddy` или `Traefik`
 - **Опционально:** `Headplane 0.8.3`, `AdGuard Home v0.107.79`
+
+## Дорожная карта и бэклог
+
+- **`v2.0.0` (Бэклог — трек стабильного `Headscale 0.30.x`):** после выхода стабильного `0.30.x` и совместимого `Headplane` зафиксировать ветку `0.29.x` тегом `v1.x` (LTS) и перевести `main` на `0.30.x` (`check all`, `debug health`, `/api/v2`, OAuth-клиенты, совместимость с Kubernetes Operator и проверенный через E2E-стенд маршрут обновления).
 
 > Все домены, IP-адреса и подсети в примерах условные (`example.com`, `203.0.113.10`, `10.42.0.0/24`). Перед вводом в эксплуатацию замените их на свои значения и проверьте на пилотных узлах.

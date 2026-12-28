@@ -30,6 +30,7 @@ Goal: connect servers across data centers, office subnets, and employee workstat
 | **Headscale `0.30.x`** upgrade & E2E rehearsal | [Section 9](#future-upgrade-notes-headscale-030x-from-v0300-beta1) & [examples/e2e-upgrade-test](examples/e2e-upgrade-test/) |
 | **4-layer isolation & Troubleshooting** | [Section 10](#10-acceptance--troubleshooting) |
 | **Production case studies & CI/CD, Egress, IoT scenarios** | [CASE_STUDIES.md](CASE_STUDIES.md) |
+| **Track 3: GitOps, IaC, K8s, `tsnet`, Prometheus, HA & 1,000+ scale** | [ADVANCED.md](ADVANCED.md) |
 
 ---
 

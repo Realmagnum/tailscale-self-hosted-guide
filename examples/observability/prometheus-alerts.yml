@@ -1,0 +1,34 @@
+groups:
+  - name: headscale
+    rules:
+      - alert: HeadscaleDown
+        expr: up{job="headscale"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Headscale control plane is down"
+
+      - alert: HeadscaleMapResponseErrors
+        expr: rate(headscale_mapresponse_sent_total{status!="ok"}[5m]) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Headscale netmap response errors detected"
+
+      - alert: HeadscaleHttp5xx
+        expr: rate(http_requests_total{job="headscale",status=~"5.."}[5m]) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Headscale HTTP 5xx rate elevated"
+
+      - alert: HeadscaleHighCPU
+        expr: rate(process_cpu_seconds_total{job="headscale"}[5m]) > 0.8
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Headscale CPU high (check netmap churn or fleet size)"

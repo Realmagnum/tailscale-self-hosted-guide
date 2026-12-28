@@ -2,6 +2,12 @@
 
 🌐 [English version](../CHANGELOG.md) · **Русский**
 
+## v1.4.0 (2026-12-27) — Продвинутый трек (`ADVANCED.md`), живой `policy check` в CI и MkDocs Pages
+
+- **Трек 3 (`ADVANCED.md`, `ru/ADVANCED.md`):** добавлен отдельный продвинутый трек: GitOps `acl.hujson` с `"tests"`, `cloud-init`/`Ansible`/`Terraform`, Kubernetes `containerboot` sidecar/`subnet-router`, Go `tsnet`, точечный egress без `0.0.0.0/0`, проверенные метрики/алерты Prometheus для `0.29.9`, аудит/JIT/границы комплаенса, `NETMAP` для пересекающихся LAN, Active-Standby HA и шардирование на 500–1000+ узлов — при сохранении полной самодостаточности `QUICKSTART.md` и `Headscale.md`.
+- **Новые шаблоны в `examples/`:** `examples/gitops-acl/`, `examples/provisioning/`, `examples/k8s-sidecar/` и `examples/observability/`.
+- **Усиление CI и сайт документации:** добавлен живой прогон `headscale:0.29.9 policy check` (включая блок `"tests"`) в `.github/workflows/validate.yml`, проверка версий и общих скриптов в `scripts/validate_repo.py`, регулярная E2E-репетиция (`.github/workflows/e2e-rehearsal.yml`), MkDocs Material (`mkdocs.yml` + `.github/workflows/docs.yml`), а `v2.0.0` (`0.30.x`) зафиксирован в бэклоге README.
+
 ## v1.3.1 (2026-12-27) — Продакшен-кейсы и типовые сценарии
 
 - Добавлены [CASE_STUDIES.md](../CASE_STUDIES.md) и [ru/CASE_STUDIES.md](CASE_STUDIES.md):

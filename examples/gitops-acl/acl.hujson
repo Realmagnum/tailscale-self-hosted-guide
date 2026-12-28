@@ -1,0 +1,32 @@
+{
+  "tagOwners": {
+    "tag:srv": ["infra@"]
+  },
+  "groups": {
+    "group:admins": ["infra@"],
+    "group:users": ["anna@"]
+  },
+  "grants": [
+    {
+      "src": ["group:admins"],
+      "dst": ["tag:srv"],
+      "ip": ["*"]
+    },
+    {
+      "src": ["group:users"],
+      "dst": ["tag:srv"],
+      "ip": ["tcp:443"]
+    }
+  ],
+  "tests": [
+    {
+      "src": "anna@",
+      "accept": ["tag:srv:443"],
+      "deny": ["tag:srv:22"]
+    },
+    {
+      "src": "infra@",
+      "accept": ["tag:srv:22", "tag:srv:443"]
+    }
+  ]
+}

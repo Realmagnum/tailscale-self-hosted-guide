@@ -28,12 +28,15 @@ See [CASE_STUDIES.md](CASE_STUDIES.md) for full details and [reusable Headscale 
 
 ## Documents
 
+Three self-contained progressive tracks: **Track 1 (Quickstart)** → **Track 2 (Core Production)** → **Track 3 (Advanced & Scale)**, plus **Case Studies** and **AI-Agent Runbook**.
+
 | Document | Purpose |
 |---|---|
-| [QUICKSTART.md](QUICKSTART.md) | 30–60 min baseline blueprint: 1 hub VPS + 1 endpoint + 1 office subnet router |
-| [Headscale.md](Headscale.md) | Full deployment, DNS, subnet/exit routing, Headplane, security, upgrades (`0.29.x` → `0.30.x`), and troubleshooting |
-| [AGENTS.md](AGENTS.md) | Operational runbook for AI agents: intake questionnaire, deployment plan format, phased rollout gates, and rollback |
+| [QUICKSTART.md](QUICKSTART.md) | **Track 1** — 30–60 min baseline blueprint: 1 hub VPS + 1 endpoint + 1 office subnet router |
+| [Headscale.md](Headscale.md) | **Track 2** — Self-contained core production guide: DNS, OIDC, Edge VPS, branches, Headplane, security, backups, and troubleshooting |
+| [ADVANCED.md](ADVANCED.md) | **Track 3** — DevOps GitOps/`tests`, `cloud-init`/Ansible/Terraform, Kubernetes/`tsnet`, Prometheus/audit, HA, and 250–1,000+ scaling |
 | [CASE_STUDIES.md](CASE_STUDIES.md) | Real-world production case studies (1,000+ nodes) and reusable `Headscale 0.29.x` scenario blueprints |
+| [AGENTS.md](AGENTS.md) | Operational runbook for AI agents: intake questionnaire, deployment plan format, phased rollout gates, and rollback |
 | [CHANGELOG.md](CHANGELOG.md) | Release and revision history |
 
 ## Ecosystem & Projects
@@ -69,6 +72,7 @@ tailscale-self-hosted-guide/
 ├── QUICKSTART.md      # 3-node baseline rollout plan (EN)
 ├── Headscale.md       # Full deployment & operations guide (EN)
 ├── AGENTS.md          # AI-agent automation runbook (EN)
+├── ADVANCED.md        # Track 3: DevOps, K8s, observability & scale (EN)
 ├── CASE_STUDIES.md    # Production case studies & scenarios (EN)
 ├── CHANGELOG.md       # Changelog (EN)
 ├── examples/          # Copy-ready compose, Caddy, backup, systemd & E2E templates
@@ -79,6 +83,7 @@ tailscale-self-hosted-guide/
     ├── QUICKSTART.md  # 3-node baseline rollout plan (RU)
     ├── Headscale.md   # Full deployment & operations guide (RU)
     ├── AGENTS.md      # AI-agent automation runbook (RU)
+    ├── ADVANCED.md    # Track 3: DevOps, K8s, observability & scale (RU)
     ├── CASE_STUDIES.md # Production case studies & scenarios (RU)
     ├── CHANGELOG.md   # Changelog (RU)
     └── skills/        # Reusable AI-agent skills (RU)
@@ -90,5 +95,9 @@ tailscale-self-hosted-guide/
 - **Tailscale clients:** `stable` (`≥ 1.104.4`; protocol floor `v1.80.0` on Headscale `0.29.6+`)
 - **Reverse proxy:** `Caddy` or `Traefik`
 - **Optional:** `Headplane 0.8.3`, `AdGuard Home v0.107.79`
+
+## Roadmap & Backlog
+
+- **`v2.0.0` (Backlog — Stable `Headscale 0.30.x` Track):** once `0.30.x` and compatible `Headplane` ship as stable releases, freeze `0.29.x` as an `v1.x` LTS tag and migrate `main` to `0.30.x` (`check all`, `debug health`, `/api/v2`, OAuth clients, Kubernetes Operator compatibility, and E2E-verified upgrade path).
 
 > All domains, IP addresses, and subnets in examples (`example.com`, `203.0.113.10`, `10.42.0.0/24`) are placeholders. Replace them with your own values and validate on pilot nodes before production rollout.

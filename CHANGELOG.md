@@ -2,6 +2,12 @@
 
 🌐 **English** · [Русская версия](ru/CHANGELOG.md)
 
+## v1.4.0 (2026-12-27) — Advanced Track (`ADVANCED.md`), Live `policy check` CI & MkDocs Pages
+
+- **Track 3 (`ADVANCED.md`, `ru/ADVANCED.md`):** added the dedicated advanced track covering GitOps `acl.hujson` `"tests"`, `cloud-init`/`Ansible`/`Terraform` provisioning, Kubernetes `containerboot` sidecars/`subnet-router`, Go `tsnet`, selective egress without `0.0.0.0/0`, verified `0.29.9` Prometheus metrics/alerts, audit/JIT/compliance boundaries, `NETMAP` for overlapping LANs, Active-Standby HA, and 500–1,000+ node sharding—while keeping `QUICKSTART.md` and `Headscale.md` fully self-contained.
+- **Verified `examples/`:** added `examples/gitops-acl/`, `examples/provisioning/`, `examples/k8s-sidecar/`, and `examples/observability/`.
+- **Strengthened CI & Docs Site:** added live `headscale:0.29.9 policy check` (including `"tests"` evaluation) in `.github/workflows/validate.yml`, version-pin & shared-script checks in `scripts/validate_repo.py`, scheduled E2E rehearsal (`.github/workflows/e2e-rehearsal.yml`), MkDocs Material site (`mkdocs.yml` + `.github/workflows/docs.yml`), and logged `v2.0.0` (`0.30.x`) in the README backlog.
+
 ## v1.3.1 (2026-12-27) — Production Case Studies & Reusable Scenarios
 
 - Added [CASE_STUDIES.md](CASE_STUDIES.md) and [ru/CASE_STUDIES.md](ru/CASE_STUDIES.md):
