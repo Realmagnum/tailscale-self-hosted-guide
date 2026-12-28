@@ -25,6 +25,8 @@ jobs:
       - name: Build MkDocs site
         run: |
           pip install --quiet mkdocs-material
+          mkdir -p docs_build
+          cp -a *.md ru skills examples docs_build/
           mkdocs build -d /tmp/mkdocs-site
       - uses: actions/upload-pages-artifact@v3
         with:
