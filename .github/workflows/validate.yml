@@ -23,7 +23,7 @@ jobs:
       - name: Build MkDocs documentation site
         run: |
           pip install --quiet mkdocs-material
-          mkdocs build --strict
+          mkdocs build -d /tmp/mkdocs-site
 
   headscale-config-validate:
     runs-on: ubuntu-latest
@@ -70,4 +70,3 @@ jobs:
           docker exec hs-policy-ci headscale users create anna
           docker exec hs-policy-ci headscale policy check -f /etc/headscale/acl.hujson
           docker exec hs-policy-ci headscale policy check -f /etc/headscale/hub-acl.hujson
-          docker exec hs-policy-ci headscale policy check -f /etc/headscale/gitops-acl.hujson

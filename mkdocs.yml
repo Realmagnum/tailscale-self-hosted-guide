@@ -5,6 +5,7 @@ repo_url: https://github.com/Realmagnum/tailscale-self-hosted-guide
 repo_name: Realmagnum/tailscale-self-hosted-guide
 
 docs_dir: .
+site_dir: /tmp/mkdocs-site
 exclude_docs: |
   .github/
   scripts/
