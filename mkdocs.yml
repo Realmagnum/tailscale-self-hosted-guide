@@ -41,6 +41,7 @@ nav:
       - "Track 2: Core Guide": Headscale.md
       - "Track 3: Advanced": ADVANCED.md
       - Case Studies & Scenarios: CASE_STUDIES.md
+      - Alternatives Comparison: ALTERNATIVES.md
       - AI-Agent Runbook: AGENTS.md
       - Examples: examples/README.md
       - Skills:
@@ -54,6 +55,7 @@ nav:
       - "Трек 2: Основной гайд": ru/Headscale.md
       - "Трек 3: Продвинутый": ru/ADVANCED.md
       - Кейсы и сценарии: ru/CASE_STUDIES.md
+      - Сравнение альтернатив: ru/ALTERNATIVES.md
       - Инструкция AI-агентам: ru/AGENTS.md
       - Скиллы:
           - headscale-deploy: ru/skills/headscale-deploy/SKILL.md

@@ -31,6 +31,7 @@
 | **4-слойная диагностика и Troubleshooting** | [Раздел 10](#10-приёмка-и-устранение-неполадок-troubleshooting) |
 | **Продакшен-кейсы и сценарии (CI/CD, Egress, IoT)** | [ru/CASE_STUDIES.md](CASE_STUDIES.md) |
 | **Трек 3: GitOps, IaC, K8s, `tsnet`, Prometheus, HA и 1000+ узлов** | [ru/ADVANCED.md](ADVANCED.md) |
+| **Сравнение с альтернативами (`NetBird`, `Nebula`, `Yggdrasil` и др.)** | [ru/ALTERNATIVES.md](ALTERNATIVES.md) |
 
 ---
 

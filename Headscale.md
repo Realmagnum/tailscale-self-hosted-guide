@@ -31,6 +31,7 @@ Goal: connect servers across data centers, office subnets, and employee workstat
 | **4-layer isolation & Troubleshooting** | [Section 10](#10-acceptance--troubleshooting) |
 | **Production case studies & CI/CD, Egress, IoT scenarios** | [CASE_STUDIES.md](CASE_STUDIES.md) |
 | **Track 3: GitOps, IaC, K8s, `tsnet`, Prometheus, HA & 1,000+ scale** | [ADVANCED.md](ADVANCED.md) |
+| **Open-source alternatives (`NetBird`, `Nebula`, `Yggdrasil`, etc.)** | [ALTERNATIVES.md](ALTERNATIVES.md) |
 
 ---
 

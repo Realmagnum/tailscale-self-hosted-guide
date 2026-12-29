@@ -94,7 +94,7 @@ def check_lf_and_modes() -> list[str]:
 
 def check_en_ru_parity() -> list[str]:
     errors: list[str] = []
-    for rel in ("Headscale.md", "QUICKSTART.md", "AGENTS.md", "CASE_STUDIES.md", "ADVANCED.md"):
+    for rel in ("Headscale.md", "QUICKSTART.md", "AGENTS.md", "CASE_STUDIES.md", "ADVANCED.md", "ALTERNATIVES.md"):
         en_h2 = [l for l in (ROOT / rel).read_text(encoding="utf-8").splitlines() if l.startswith("## ")]
         ru_h2 = [l for l in (ROOT / "ru" / rel).read_text(encoding="utf-8").splitlines() if l.startswith("## ")]
         if len(en_h2) != len(ru_h2):

@@ -36,6 +36,7 @@ Three self-contained progressive tracks: **Track 1 (Quickstart)** → **Track 2 
 | [Headscale.md](Headscale.md) | **Track 2** — Self-contained core production guide: DNS, OIDC, Edge VPS, branches, Headplane, security, backups, and troubleshooting |
 | [ADVANCED.md](ADVANCED.md) | **Track 3** — DevOps GitOps/`tests`, `cloud-init`/Ansible/Terraform, Kubernetes/`tsnet`, Prometheus/audit, HA, and 250–1,000+ scaling |
 | [CASE_STUDIES.md](CASE_STUDIES.md) | Real-world production case studies (1,000+ nodes) and reusable `Headscale 0.29.x` scenario blueprints |
+| [ALTERNATIVES.md](ALTERNATIVES.md) | Concise comparison with open-source self-hosted alternatives (`NetBird`, `Nebula`, `ZeroTier`, `OpenZiti`, `Yggdrasil`, `EasyTier`, `tinc`) & case studies |
 | [AGENTS.md](AGENTS.md) | Operational runbook for AI agents: intake questionnaire, deployment plan format, phased rollout gates, and rollback |
 | [CHANGELOG.md](CHANGELOG.md) | Release and revision history |
 
@@ -73,6 +74,7 @@ tailscale-self-hosted-guide/
 ├── Headscale.md       # Full deployment & operations guide (EN)
 ├── AGENTS.md          # AI-agent automation runbook (EN)
 ├── ADVANCED.md        # Track 3: DevOps, K8s, observability & scale (EN)
+├── ALTERNATIVES.md    # Comparison with open-source alternatives (EN)
 ├── CASE_STUDIES.md    # Production case studies & scenarios (EN)
 ├── CHANGELOG.md       # Changelog (EN)
 ├── examples/          # Copy-ready compose, Caddy, backup, systemd & E2E templates
@@ -84,6 +86,7 @@ tailscale-self-hosted-guide/
     ├── Headscale.md   # Full deployment & operations guide (RU)
     ├── AGENTS.md      # AI-agent automation runbook (RU)
     ├── ADVANCED.md    # Track 3: DevOps, K8s, observability & scale (RU)
+    ├── ALTERNATIVES.md # Comparison with open-source alternatives (RU)
     ├── CASE_STUDIES.md # Production case studies & scenarios (RU)
     ├── CHANGELOG.md   # Changelog (RU)
     └── skills/        # Reusable AI-agent skills (RU)

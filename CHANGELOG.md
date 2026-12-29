@@ -2,6 +2,13 @@
 
 🌐 **English** · [Русская версия](ru/CHANGELOG.md)
 
+## v1.5.0 (2026-12-29) — Open-Source Alternatives Comparison & Case Studies
+
+- Added [ALTERNATIVES.md](ALTERNATIVES.md) and [ru/ALTERNATIVES.md](ru/ALTERNATIVES.md):
+  - Concise comparison matrix of **Tailscale + Headscale** against 9 open-source/self-hosted alternatives (`NetBird`, `Nebula`, `Netmaker`, `ZeroTier`, `OpenZiti`, `Yggdrasil` / `yggdrasil-go`, `EasyTier`, `tinc`, and raw WireGuard) for both homelab and corporate production.
+  - Architectural breakdown of coordinated mesh vs. serverless P2P (`Yggdrasil`, `EasyTier`, `tinc`) and a dedicated section of real-world deployment case studies with canonical source links.
+- Wired into `README.md`, `README_RU.md`, `Headscale.md`, `ru/Headscale.md`, `mkdocs.yml`, and `scripts/validate_repo.py`.
+
 ## v1.4.0 (2026-12-27) — Advanced Track (`ADVANCED.md`), Live `policy check` CI & MkDocs Pages
 
 - **Track 3 (`ADVANCED.md`, `ru/ADVANCED.md`):** added the dedicated advanced track covering GitOps `acl.hujson` `"tests"`, `cloud-init`/`Ansible`/`Terraform` provisioning, Kubernetes `containerboot` sidecars/`subnet-router`, Go `tsnet`, selective egress without `0.0.0.0/0`, verified `0.29.9` Prometheus metrics/alerts, audit/JIT/compliance boundaries, `NETMAP` for overlapping LANs, Active-Standby HA, and 500–1,000+ node sharding—while keeping `QUICKSTART.md` and `Headscale.md` fully self-contained.

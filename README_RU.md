@@ -36,6 +36,7 @@
 | [ru/Headscale.md](ru/Headscale.md) | **Трек 2** — самодостаточное основное руководство: DNS, OIDC, Edge VPS, филиалы, Headplane, ИБ, бэкапы и Troubleshooting |
 | [ru/ADVANCED.md](ru/ADVANCED.md) | **Трек 3** — DevOps GitOps/`tests`, `cloud-init`/Ansible/Terraform, Kubernetes/`tsnet`, Prometheus/аудит, HA и масштаб 250–1000+ узлов |
 | [ru/CASE_STUDIES.md](ru/CASE_STUDIES.md) | Реальные продакшен-кейсы (1000+ узлов) и типовые сценарии для `Headscale 0.29.x` |
+| [ru/ALTERNATIVES.md](ru/ALTERNATIVES.md) | Сравнение с open-source альтернативами (`NetBird`, `Nebula`, `ZeroTier`, `OpenZiti`, `Yggdrasil`, `EasyTier`, `tinc`) и кейсы внедрений |
 | [ru/AGENTS.md](ru/AGENTS.md) | Инструкция для AI-агентов: анкета сбора вводных, формат плана, пофазное развёртывание и откат |
 | [ru/CHANGELOG.md](ru/CHANGELOG.md) | История изменений |
 
@@ -73,6 +74,7 @@ tailscale-self-hosted-guide/
 ├── Headscale.md       # Полное руководство (EN)
 ├── AGENTS.md          # Инструкция для AI-агентов (EN)
 ├── ADVANCED.md        # Трек 3: DevOps, K8s, наблюдаемость и масштаб (EN)
+├── ALTERNATIVES.md    # Сравнение с open-source альтернативами (EN)
 ├── CASE_STUDIES.md    # Продакшен-кейсы и сценарии (EN)
 ├── CHANGELOG.md       # История изменений (EN)
 ├── examples/          # Готовые шаблоны compose, Caddy, бэкапов, systemd и E2E
@@ -84,6 +86,7 @@ tailscale-self-hosted-guide/
     ├── Headscale.md   # Полное руководство (RU)
     ├── AGENTS.md      # Инструкция для AI-агентов (RU)
     ├── ADVANCED.md    # Трек 3: DevOps, K8s, наблюдаемость и масштаб (RU)
+    ├── ALTERNATIVES.md # Сравнение с open-source альтернативами (RU)
     ├── CASE_STUDIES.md # Продакшен-кейсы и сценарии (RU)
     ├── CHANGELOG.md   # История изменений (RU)
     └── skills/        # Скиллы для AI-агентов (RU)

@@ -2,6 +2,13 @@
 
 🌐 [English version](../CHANGELOG.md) · **Русский**
 
+## v1.5.0 (2026-12-29) — Сравнение с open-source альтернативами и кейсы внедрений
+
+- Добавлены [ALTERNATIVES.md](../ALTERNATIVES.md) и [ru/ALTERNATIVES.md](ALTERNATIVES.md):
+  - Сравнительная таблица **Tailscale + Headscale** и 9 open-source/self-hosted альтернатив (`NetBird`, `Nebula`, `Netmaker`, `ZeroTier`, `OpenZiti`, `Yggdrasil` / `yggdrasil-go`, `EasyTier`, `tinc`, чистый WireGuard) для дома/homelab и корпоративного продакшена.
+  - Разбор архитектурных отличий координированного mesh от бессерверного P2P (`Yggdrasil`, `EasyTier`, `tinc`) и отдельный раздел с реальными кейсами внедрений и ссылками на первоисточники.
+- Обновлены `README.md`, `README_RU.md`, `Headscale.md`, `ru/Headscale.md`, `mkdocs.yml` и `scripts/validate_repo.py`.
+
 ## v1.4.0 (2026-12-27) — Продвинутый трек (`ADVANCED.md`), живой `policy check` в CI и MkDocs Pages
 
 - **Трек 3 (`ADVANCED.md`, `ru/ADVANCED.md`):** добавлен отдельный продвинутый трек: GitOps `acl.hujson` с `"tests"`, `cloud-init`/`Ansible`/`Terraform`, Kubernetes `containerboot` sidecar/`subnet-router`, Go `tsnet`, точечный egress без `0.0.0.0/0`, проверенные метрики/алерты Prometheus для `0.29.9`, аудит/JIT/границы комплаенса, `NETMAP` для пересекающихся LAN, Active-Standby HA и шардирование на 500–1000+ узлов — при сохранении полной самодостаточности `QUICKSTART.md` и `Headscale.md`.
