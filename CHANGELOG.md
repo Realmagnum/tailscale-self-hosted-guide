@@ -2,6 +2,12 @@
 
 🌐 **English** · [Русская версия](ru/CHANGELOG.md)
 
+## v1.6.2 (2026-12-29) — Hub Ansible Playbook, `ansible-lint` CI & Automation Scope
+
+- Added provider-agnostic hub provisioning playbook [examples/provisioning/ansible-headscale-hub.yml](examples/provisioning/ansible-headscale-hub.yml) (Docker Engine, Host Caddy, UFW, `fail2ban`, `systemd-journald` cap, `unattended-upgrades`, Headscale `0.29.9` `configtest`, and scheduled `age` backups).
+- Added `ansible-lint` validation for all provisioning playbooks in `.github/workflows/validate.yml`.
+- Updated `README.md`, `README_RU.md`, `ADVANCED.md`, `ru/ADVANCED.md`, and `examples/README.md` with the full `examples/` inventory and an explicit **Automation Scope** note.
+
 ## v1.6.1 (2026-12-29) — Track 2 / Track 3 Rebalance
 
 - Rebalanced [Headscale.md](Headscale.md) (`ru/Headscale.md`) vs. [ADVANCED.md](ADVANCED.md) (`ru/ADVANCED.md`) while keeping Tracks 1 and 2 fully self-contained:

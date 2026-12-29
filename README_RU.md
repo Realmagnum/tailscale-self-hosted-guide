@@ -62,7 +62,9 @@
 
 ## Шаблоны (`examples/`)
 
-Готовые конфиги и скрипты в [examples/](examples/README.md): `pilot-caddy/`, `hub-traefik-headplane/`, `edge-vps/`, `backups/` (`age` + Litestream), `systemd/` (`tailscale-ethtool.service`, `tailnet-canary.sh`) и `e2e-upgrade-test/`.
+Готовые конфиги и скрипты в [examples/](examples/README.md): `pilot-caddy/`, `hub-traefik-headplane/`, `edge-vps/`, `backups/` (`age` + Litestream), `systemd/` (`tailscale-ethtool.service`, `tailnet-canary.sh`), `e2e-upgrade-test/`, `gitops-acl/`, `provisioning/` (`cloud-init`, клиентский `ansible-tailscale.yml` и хаб `ansible-headscale-hub.yml`), `k8s-sidecar/` и `observability/`.
+
+- **Границы автоматизации:** репозиторий поставляет провайдер-независимые шаблоны (Docker Compose, Caddy/Traefik, `systemd`, `cloud-init` и Ansible для хаба и клиентов на Ubuntu/Debian). Облачные Terraform-модули (AWS/GCP/Hetzner) намеренно вынесены за рамки проекта, чтобы не привязываться к конкретному провайдеру; для декларативного управления ресурсами Headscale используйте community-провайдер `headscale` (см. [ru/ADVANCED.md](ru/ADVANCED.md)).
 
 ## Структура репозитория
 

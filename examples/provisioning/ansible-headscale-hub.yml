@@ -1,0 +1,416 @@
+---
+# Provider-agnostic Ansible playbook for deploying a hardened Headscale 0.29.9 hub
+# on Ubuntu/Debian VPS (Docker Engine + Host Caddy + UFW + fail2ban + age backups).
+#
+# Usage:
+#   ansible-playbook -i inventory.ini ansible-headscale-hub.yml \
+#     -e headscale_domain=hs.corp.example \
+#     -e headscale_base_domain=ts.corp.example \
+#     -e headscale_public_ipv4=203.0.113.42 \
+#     -e headscale_age_pubkey=age1...
+- name: Provision hardened Headscale 0.29.9 hub
+  hosts: all
+  become: true
+  vars:
+    headscale_version: "0.29.9"
+    headscale_dir: "/opt/headscale"
+    headscale_domain: "hs.example.com"
+    headscale_base_domain: "ts.example.com"
+    headscale_public_ipv4: "203.0.113.10"
+    headscale_ssh_port: 22
+    headscale_bridge_subnet: "172.28.0.0/24"
+    headscale_age_pubkey: ""
+    headscale_backup_retention_days: 14
+    headscale_allow_placeholders: false
+    docker_arch_map:
+      x86_64: amd64
+      aarch64: arm64
+
+  tasks:
+    - name: Assert Debian-family host
+      ansible.builtin.assert:
+        that:
+          - ansible_os_family == "Debian"
+        fail_msg: "This playbook supports Debian/Ubuntu hosts only."
+
+    - name: Assert placeholder domain and IPv4 were overridden
+      ansible.builtin.assert:
+        that:
+          - >-
+            (headscale_allow_placeholders | bool) or
+            (headscale_domain != 'hs.example.com' and headscale_public_ipv4 != '203.0.113.10')
+        fail_msg: >-
+          Override headscale_domain and headscale_public_ipv4
+          (or set headscale_allow_placeholders=true for testing).
+
+    - name: Install baseline security and utility packages
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+          - curl
+          - gnupg
+          - sqlite3
+          - age
+          - ufw
+          - fail2ban
+          - unattended-upgrades
+        state: present
+        update_cache: true
+
+    - name: Ensure systemd-journald drop-in directory exists
+      ansible.builtin.file:
+        path: /etc/systemd/journald.conf.d
+        state: directory
+        mode: "0755"
+
+    - name: Configure systemd-journald disk retention cap
+      ansible.builtin.copy:
+        dest: /etc/systemd/journald.conf.d/99-headscale-limit.conf
+        mode: "0644"
+        content: |
+          [Journal]
+          SystemMaxUse=500M
+          MaxRetentionSec=1month
+      notify: Restart systemd-journald
+
+    - name: Configure fail2ban incremental SSH bans
+      ansible.builtin.copy:
+        dest: /etc/fail2ban/jail.d/sshd-incremental.conf
+        mode: "0644"
+        content: |
+          [sshd]
+          enabled = true
+          bantime = 1h
+          bantime.increment = true
+          bantime.maxtime = 1w
+          maxretry = 5
+      notify: Restart fail2ban
+
+    - name: Ensure fail2ban service is enabled and running
+      ansible.builtin.systemd:
+        name: fail2ban
+        enabled: true
+        state: started
+
+    - name: Enable unattended security upgrades
+      ansible.builtin.copy:
+        dest: /etc/apt/apt.conf.d/20auto-upgrades
+        mode: "0644"
+        content: |
+          APT::Periodic::Update-Package-Lists "1";
+          APT::Periodic::Unattended-Upgrade "1";
+
+    - name: Allow required UFW ports
+      ansible.builtin.command:
+        cmd: "ufw allow {{ item }}"
+      loop:
+        - "{{ headscale_ssh_port }}/tcp"
+        - "80/tcp"
+        - "443/tcp"
+        - "3478/udp"
+      register: ufw_allow
+      changed_when: "'Skipping' not in ufw_allow.stdout"
+
+    - name: Set UFW default incoming policy
+      ansible.builtin.command:
+        cmd: ufw default deny incoming
+      changed_when: false
+
+    - name: Set UFW default outgoing policy
+      ansible.builtin.command:
+        cmd: ufw default allow outgoing
+      changed_when: false
+
+    - name: Enable UFW firewall
+      ansible.builtin.command:
+        cmd: ufw --force enable
+      register: ufw_enable
+      changed_when: "'active and enabled' in ufw_enable.stdout"
+
+    - name: Ensure apt keyrings directory exists
+      ansible.builtin.file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: "0755"
+
+    - name: Download Docker apt GPG key
+      ansible.builtin.get_url:
+        url: "https://download.docker.com/linux/{{ ansible_distribution | lower }}/gpg"
+        dest: /etc/apt/keyrings/docker.asc
+        mode: "0644"
+
+    - name: Add Docker apt repository
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/docker.list
+        mode: "0644"
+        content: >-
+          deb [arch={{ docker_arch_map[ansible_architecture] | default('amd64') }}
+          signed-by=/etc/apt/keyrings/docker.asc]
+          https://download.docker.com/linux/{{ ansible_distribution | lower }}
+          {{ ansible_distribution_release }} stable
+
+    - name: Install Docker Engine and Compose plugin
+      ansible.builtin.apt:
+        name:
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+          - docker-compose-plugin
+        state: present
+        update_cache: true
+
+    - name: Ensure Docker service is enabled and running
+      ansible.builtin.systemd:
+        name: docker
+        enabled: true
+        state: started
+
+    - name: Download Caddy apt GPG key
+      ansible.builtin.get_url:
+        url: https://dl.cloudsmith.io/public/caddy/stable/gpg.key
+        dest: /usr/share/keyrings/caddy-stable-archive-keyring.asc
+        mode: "0644"
+
+    - name: Add Caddy apt repository
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/caddy-stable.list
+        mode: "0644"
+        content: >-
+          deb [signed-by=/usr/share/keyrings/caddy-stable-archive-keyring.asc]
+          https://dl.cloudsmith.io/public/caddy/stable/deb/debian any-version main
+
+    - name: Install Caddy
+      ansible.builtin.apt:
+        name: caddy
+        state: present
+        update_cache: true
+
+    - name: Configure Host Caddyfile for Headscale
+      ansible.builtin.copy:
+        dest: /etc/caddy/Caddyfile
+        mode: "0644"
+        validate: "caddy validate --config %s --adapter caddyfile"
+        content: |
+          http://{{ headscale_domain }} {
+              handle /generate_204 {
+                  respond 204
+              }
+              handle * {
+                  redir https://{host}{uri}
+              }
+          }
+
+          {{ headscale_domain }} {
+              reverse_proxy 127.0.0.1:8080 {
+                  header_up True-Client-IP {remote_host}
+                  header_up X-Real-IP {remote_host}
+              }
+          }
+      notify: Reload caddy
+
+    - name: Ensure Caddy service is enabled and running
+      ansible.builtin.systemd:
+        name: caddy
+        enabled: true
+        state: started
+
+    - name: Create Headscale directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0750"
+      loop:
+        - "{{ headscale_dir }}"
+        - "{{ headscale_dir }}/config"
+        - "{{ headscale_dir }}/data"
+        - "{{ headscale_dir }}/run"
+
+    - name: Write Headscale compose.yaml
+      ansible.builtin.copy:
+        dest: "{{ headscale_dir }}/compose.yaml"
+        mode: "0644"
+        content: |
+          services:
+            headscale:
+              image: headscale/headscale:{{ headscale_version }}
+              container_name: headscale
+              restart: unless-stopped
+              command: serve
+              ports:
+                - "3478:3478/udp"
+                - "127.0.0.1:8080:8080"
+                - "127.0.0.1:9090:9090"
+              volumes:
+                - ./config:/etc/headscale
+                - ./data:/var/lib/headscale
+                - ./run:/var/run/headscale
+              healthcheck:
+                test: ["CMD", "headscale", "health"]
+                interval: 30s
+                timeout: 5s
+                retries: 3
+                start_period: 15s
+              networks:
+                - headscale-net
+
+          networks:
+            headscale-net:
+              ipam:
+                config:
+                  - subnet: {{ headscale_bridge_subnet }}
+
+    - name: Write Headscale config.yaml
+      ansible.builtin.copy:
+        dest: "{{ headscale_dir }}/config/config.yaml"
+        mode: "0640"
+        content: |
+          server_url: https://{{ headscale_domain }}
+          listen_addr: 0.0.0.0:8080
+          metrics_listen_addr: 0.0.0.0:9090
+          grpc_listen_addr: 127.0.0.1:50443
+          grpc_allow_insecure: false
+
+          trusted_proxies:
+            - 127.0.0.1/32
+            - {{ headscale_bridge_subnet }}
+
+          noise:
+            private_key_path: /var/lib/headscale/noise_private.key
+
+          prefixes:
+            v4: 100.64.0.0/10
+            v6: fd7a:115c:a1e0::/48
+            allocation: sequential
+
+          database:
+            type: sqlite
+            sqlite:
+              path: /var/lib/headscale/db.sqlite
+              write_ahead_log: true
+              wal_autocheckpoint: 1000
+
+          policy:
+            mode: file
+            path: /etc/headscale/acl.hujson
+
+          derp:
+            server:
+              enabled: true
+              region_id: 999
+              region_code: corp
+              region_name: "Corporate DERP"
+              verify_clients: true
+              private_key_path: /var/lib/headscale/derp_server_private.key
+              stun_listen_addr: "0.0.0.0:3478"
+              automatically_add_embedded_derp_region: true
+              ipv4: {{ headscale_public_ipv4 }}
+            urls: []
+            paths: []
+            auto_update_enabled: false
+
+          dns:
+            magic_dns: true
+            base_domain: {{ headscale_base_domain }}
+            override_local_dns: false
+            nameservers:
+              global: []
+              split: {}
+            extra_records: []
+
+          unix_socket: /var/run/headscale/headscale.sock
+          unix_socket_permission: "0770"
+
+          log:
+            level: info
+            format: text
+
+          logtail:
+            enabled: false
+          taildrop:
+            enabled: true
+          auto_update:
+            enabled: false
+          disable_check_updates: true
+
+    - name: Create starter acl.hujson if missing
+      ansible.builtin.copy:
+        dest: "{{ headscale_dir }}/config/acl.hujson"
+        mode: "0640"
+        force: false
+        content: |
+          {
+            "grants": [
+              {
+                "src": ["autogroup:member"],
+                "dst": ["autogroup:member"],
+                "ip": ["*"]
+              }
+            ]
+          }
+
+    - name: Validate Headscale configuration
+      ansible.builtin.command:
+        cmd: docker compose run --rm headscale configtest
+        chdir: "{{ headscale_dir }}"
+      changed_when: false
+
+    - name: Start or update Headscale stack
+      ansible.builtin.command:
+        cmd: docker compose up -d --remove-orphans
+        chdir: "{{ headscale_dir }}"
+      register: compose_up
+      changed_when: >-
+        'Started' in compose_up.stderr or
+        'Created' in compose_up.stderr or
+        'Recreated' in compose_up.stderr
+
+    - name: Install encrypted Headscale backup script
+      ansible.builtin.copy:
+        dest: /usr/local/sbin/headscale-backup.sh
+        mode: "0750"
+        content: |
+          #!/usr/bin/env bash
+          set -euo pipefail
+          DEST="${DEST:-/var/backups/headscale}"
+          HEADSCALE_DIR="${HEADSCALE_DIR:-{{ headscale_dir }}}"
+          AGE_PUBKEY="${AGE_PUBKEY:-{{ headscale_age_pubkey }}}"
+          RETENTION_DAYS="${RETENTION_DAYS:-{{ headscale_backup_retention_days }}}"
+          STAMP="$(date +%F-%H%M)"
+          TMPDIR="$(mktemp -d)"
+          trap 'rm -rf "$TMPDIR"' EXIT
+          mkdir -p "$DEST"
+          sqlite3 "$HEADSCALE_DIR/data/db.sqlite" ".backup '$TMPDIR/db.sqlite'"
+          sqlite3 "$TMPDIR/db.sqlite" "PRAGMA integrity_check;" | grep -qx ok
+          tar -czf - \
+            -C "$TMPDIR" db.sqlite \
+            -C "$HEADSCALE_DIR/config" config.yaml acl.hujson \
+            -C "$HEADSCALE_DIR/data" noise_private.key derp_server_private.key \
+            | age -r "$AGE_PUBKEY" > "$DEST/headscale-$STAMP.tar.gz.age"
+          find "$DEST" -type f -name 'headscale-*.tar.gz.age' -mtime +"$RETENTION_DAYS" -delete
+      when: headscale_age_pubkey | length > 0
+
+    - name: Schedule daily encrypted Headscale backup
+      ansible.builtin.cron:
+        name: headscale-backup
+        user: root
+        cron_file: headscale-backup
+        minute: "15"
+        hour: "3"
+        job: /usr/local/sbin/headscale-backup.sh >/var/log/headscale-backup.log 2>&1
+      when: headscale_age_pubkey | length > 0
+
+  handlers:
+    - name: Restart systemd-journald
+      ansible.builtin.systemd:
+        name: systemd-journald
+        state: restarted
+
+    - name: Restart fail2ban
+      ansible.builtin.systemd:
+        name: fail2ban
+        state: restarted
+
+    - name: Reload caddy
+      ansible.builtin.systemd:
+        name: caddy
+        state: reloaded

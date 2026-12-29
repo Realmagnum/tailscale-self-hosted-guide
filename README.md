@@ -62,7 +62,9 @@ Reusable, sanitized skills for AI agents (symlink or copy `skills/*` into `~/.ag
 
 ## Examples (`examples/`)
 
-Ready-to-use templates in [examples/](examples/README.md): `pilot-caddy/`, `hub-traefik-headplane/`, `edge-vps/`, `backups/` (`age` + Litestream), `systemd/` (`tailscale-ethtool.service`, `tailnet-canary.sh`), and `e2e-upgrade-test/`.
+Ready-to-use templates in [examples/](examples/README.md): `pilot-caddy/`, `hub-traefik-headplane/`, `edge-vps/`, `backups/` (`age` + Litestream), `systemd/` (`tailscale-ethtool.service`, `tailnet-canary.sh`), `e2e-upgrade-test/`, `gitops-acl/`, `provisioning/` (`cloud-init`, client `ansible-tailscale.yml`, and hub `ansible-headscale-hub.yml`), `k8s-sidecar/`, and `observability/`.
+
+- **Automation Scope:** The repository ships provider-agnostic templates (Docker Compose, Caddy/Traefik, `systemd`, `cloud-init`, and Ansible for both the hub and clients on Ubuntu/Debian). Cloud-specific Terraform modules (AWS/GCP/Hetzner) are intentionally out of scope to avoid provider lock-in; teams wanting declarative Headscale resource management can pair this guide with the community `headscale` Terraform provider (see [ADVANCED.md](ADVANCED.md)).
 
 ## Repository Structure
 

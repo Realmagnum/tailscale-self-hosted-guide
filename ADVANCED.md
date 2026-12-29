@@ -32,7 +32,7 @@ Ready-to-use GitOps template and CI workflow: [examples/gitops-acl/](examples/gi
 ### 1.2 Zero-Touch Provisioning (`cloud-init`, `Ansible`, `Terraform`)
 
 - **`cloud-init`:** install `tailscale` from `pkgs.tailscale.com` (`stable`) and join with a short-lived tagged `preauthkey` (`hs preauthkeys create --tags tag:srv --expiration 1h`).
-- **`Ansible`:** use MagicDNS (`wiki-01.ts.example.com`) as `ansible_host` so Ansible manages servers behind CGNAT/NAT without public SSH ports.
+- **`Ansible`:** provision the hardened Headscale `0.29.9` hub on any Ubuntu/Debian VPS (`ansible-headscale-hub.yml`: Docker, Host Caddy, UFW, `fail2ban`, `journald`, `unattended-upgrades`, and encrypted `age` backups) and enroll clients over MagicDNS (`ansible-tailscale.yml`: `wiki-01.ts.example.com` as `ansible_host`) without public SSH ports.
 - **`Terraform`:** manage `users`, `preauthkeys`, and route approvals declaratively via the community `headscale` Terraform provider.
 
 Ready-to-use `cloud-init` and `Ansible` templates: [examples/provisioning/](examples/provisioning/).

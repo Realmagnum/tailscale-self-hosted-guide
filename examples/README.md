@@ -13,6 +13,6 @@ Copy-ready configurations and operational scripts referenced by [Headscale.md](.
 | [systemd/](systemd/) | Persistent `ethtool` UDP GRO unit and `tailnet-canary.sh` data-plane monitor |
 | [e2e-upgrade-test/](e2e-upgrade-test/) | Disposable Docker Compose rehearsal for `0.29.9 -> 0.30.x` upgrades |
 | [gitops-acl/](gitops-acl/) | GitOps `acl.hujson` policy with `"tests"` block verified by `headscale policy check` |
-| [provisioning/](provisioning/) | Zero-touch `cloud-init` and `Ansible` templates for `pkgs.tailscale.com` `stable` |
+| [provisioning/](provisioning/) | Zero-touch `cloud-init`, client `Ansible` (`ansible-tailscale.yml`), and hub `Ansible` (`ansible-headscale-hub.yml`) |
 | [k8s-sidecar/](k8s-sidecar/) | Kubernetes `Deployment` + RBAC (`TS_KUBE_SECRET`) with `tailscale/tailscale:stable` sidecar |
 | [observability/](observability/) | Prometheus alert rules using verified `Headscale 0.29.9` metrics |

@@ -2,6 +2,12 @@
 
 🌐 [English version](../CHANGELOG.md) · **Русский**
 
+## v1.6.2 (2026-12-29) — Ansible-плейбук для хаба, `ansible-lint` в CI и границы автоматизации
+
+- Добавлен провайдер-независимый Ansible-плейбук для развёртывания защищённого хаба Headscale `0.29.9` на Ubuntu/Debian VPS: [examples/provisioning/ansible-headscale-hub.yml](../examples/provisioning/ansible-headscale-hub.yml) (Docker Engine, Caddy на хосте, UFW, `fail2ban`, лимит `systemd-journald`, `unattended-upgrades`, `configtest` и регулярные `age`-бэкапы).
+- Добавлена проверка `ansible-lint` для всех плейбуков в `.github/workflows/validate.yml`.
+- Обновлены `README.md`, `README_RU.md`, `ADVANCED.md`, `ru/ADVANCED.md` и `examples/README.md`: добавлен полный список `examples/` и явная заметка о границах автоматизации.
+
 ## v1.6.1 (2026-12-29) — Ребалансировка Трека 2 и Трека 3
 
 - Перераспределён материал между [Headscale.md](../Headscale.md) (`ru/Headscale.md`) и [ADVANCED.md](../ADVANCED.md) (`ru/ADVANCED.md`) с сохранением полной самодостаточности Треков 1 и 2:

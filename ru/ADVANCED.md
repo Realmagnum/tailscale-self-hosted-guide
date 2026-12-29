@@ -32,7 +32,7 @@ Headscale `0.29.9` поддерживает блок `"tests"` в HuJSON (`cmd/h
 ### 1.2 Zero-Touch Provisioning (`cloud-init`, `Ansible`, `Terraform`)
 
 - **`cloud-init`:** установка `tailscale` из `pkgs.tailscale.com` (`stable`) и автоматический вход по короткоживущему тегированному `preauthkey` (`hs preauthkeys create --tags tag:srv --expiration 1h`).
-- **`Ansible`:** используйте MagicDNS (`wiki-01.ts.example.com`) как `ansible_host`, чтобы управлять серверами за CGNAT/NAT без публичного SSH.
+- **`Ansible`:** развёртывание защищённого хаба Headscale `0.29.9` на любом Ubuntu/Debian VPS (`ansible-headscale-hub.yml`: Docker, Caddy на хосте, UFW, `fail2ban`, `journald`, `unattended-upgrades` и шифрованные `age`-бэкапы) и подключение клиентов с управлением по MagicDNS (`ansible-tailscale.yml`: `wiki-01.ts.example.com` как `ansible_host`) без публичного SSH.
 - **`Terraform`:** декларативное управление `users`, `preauthkeys` и одобрением маршрутов через community-провайдер `headscale`.
 
 Готовые шаблоны `cloud-init` и `Ansible`: [examples/provisioning/](../examples/provisioning/).

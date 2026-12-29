@@ -20,6 +20,10 @@ jobs:
       - name: Run shellcheck on all shell scripts
         run: |
           find skills ru/skills examples -name '*.sh' -print0 | xargs -0 shellcheck -S warning
+      - name: Lint Ansible playbooks
+        run: |
+          pip install --quiet ansible-lint
+          ansible-lint examples/provisioning/ansible-tailscale.yml examples/provisioning/ansible-headscale-hub.yml
       - name: Build MkDocs documentation site
         run: |
           pip install --quiet mkdocs-material
