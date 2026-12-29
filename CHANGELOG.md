@@ -2,6 +2,12 @@
 
 🌐 **English** · [Русская версия](ru/CHANGELOG.md)
 
+## v1.7.1 (2026-12-29) — Re-Audit Regression Fixes, SHA-Pinned CI & Glossary Enrichment
+
+- **Ansible & `cloud-init`:** prevented default `PermitRootLogin no` lockout in `ansible-headscale-hub.yml`, renamed SSH drop-in to `00-headscale-hardening.conf` (`first-match-wins`), added `sshd -t`, full UFW cleanup, disposable-container `configtest`, and `Restart headscale` handler; added empty-key guards and `trap` cleanup to `ansible-tailscale.yml` and `cloud-init-tailscale.yaml`.
+- **K8s, Compose & Scripts:** split per-container `emptyDir` volumes + `TS_SOCKET`/`TS_STATE_DIR` in `examples/k8s-sidecar/deployment.yaml`; fixed Headplane distroless healthcheck (`/bin/hp_healthcheck`), added IPv6 `fd7a:115c:a1e0::/48` to Traefik `ipAllowList`, and bound `metrics_listen_addr` to `127.0.0.1:9090`; added same-FS staging `mv`, flow-YAML/legacy-`acls` support in `headscale-audit.sh`, and HTTP redirect blocking in `headscale-node-probe.py`.
+- **CI, Docs & Glossary:** pinned all GitHub Actions by commit SHA, added `caddy validate` + K8s/Prometheus YAML checks in CI, synced `Headscale.md` and `CASE_STUDIES.md`, and enriched [GLOSSARY.md](GLOSSARY.md) / [ru/GLOSSARY.md](ru/GLOSSARY.md) with 13 DevSecOps terms.
+
 ## v1.7.0 (2026-12-29) — DevSecOps Hardening Pass (P0 + P1)
 
 - **Perimeter, K8s & CI/CD:** fixed `@tailnetOnly` path bypass (`path_regexp (?i)^/(admin|webhook)(/|$)` + IPv6 tailnet) in `examples/edge-vps/Caddyfile`; scoped K8s RBAC to `resourceNames` + disabled Pod `automountServiceAccountToken` + Restricted PSS in `examples/k8s-sidecar/deployment.yaml`; fixed expression injection and added least-privilege `permissions` across `.github/workflows/*.yml`.

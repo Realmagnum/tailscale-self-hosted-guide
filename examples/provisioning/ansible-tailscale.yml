@@ -39,7 +39,21 @@
         enabled: true
         state: started
 
+    - name: Assert TS_AUTHKEY is provided
+      ansible.builtin.assert:
+        that:
+          - tailscale_authkey | length > 0
+        fail_msg: "Set TS_AUTHKEY environment variable with a single-use preauth key."
+
+    - name: Check current tailscale status
+      ansible.builtin.command:
+        cmd: tailscale status --json
+      register: ts_status
+      failed_when: false
+      changed_when: false
+
     - name: Enroll node using temporary 0600 authkey file
+      when: "'Running' not in ts_status.stdout"
       block:
         - name: Write temporary Tailscale authkey file
           ansible.builtin.copy:

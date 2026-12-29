@@ -39,7 +39,7 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "Elevated 401/403 responses on Headscale (check brute-force or /admin probes)"
+          summary: "Elevated 401/403 responses on Headscale API (note: /admin 403s are logged by Caddy/Traefik)"
 
 # Also monitor host disk space (node_filesystem_avail_bytes < 15% breaks SQLite)
 # and backup freshness (last successful headscale-backup.sh run > 26h).

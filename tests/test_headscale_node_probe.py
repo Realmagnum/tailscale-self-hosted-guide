@@ -81,8 +81,10 @@ class TestHeadscaleNodeProbe(unittest.TestCase):
                 cm.__enter__.return_value = cm
                 return cm
 
+            fake_opener = mock.MagicMock()
+            fake_opener.open.side_effect = fake_urlopen
             with mock.patch.object(mod, "list_nodes", return_value=nodes):
-                with mock.patch.object(mod.urllib.request, "urlopen", side_effect=fake_urlopen):
+                with mock.patch.object(mod.urllib.request, "build_opener", return_value=fake_opener):
                     with mock.patch.dict(
                         os.environ,
                         {
@@ -108,6 +110,9 @@ class TestHeadscaleNodeProbe(unittest.TestCase):
             for bad_url in ("http://ntfy.example.com/alerts", "file:///etc/passwd"):
                 with self.assertRaises(ValueError):
                     mod.send_alert("test", bad_url)
+            handler = mod.NoRedirectHandler()
+            with self.assertRaises(ValueError):
+                handler.redirect_request(None, None, 302, "Found", {}, "http://127.0.0.1/")
 
 
 if __name__ == "__main__":

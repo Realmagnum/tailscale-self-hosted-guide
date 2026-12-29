@@ -245,9 +245,17 @@ services:
       - "127.0.0.1:8080:8080"
       - "127.0.0.1:9090:9090"
     volumes:
-      - ./config:/etc/headscale
+      - ./config:/etc/headscale:ro
       - ./data:/var/lib/headscale
       - ./run:/var/run/headscale
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+    pids_limit: 256
     healthcheck:
       test: ["CMD", "headscale", "health"]
       interval: 30s
@@ -276,9 +284,17 @@ services:
     ports:
       - "3478:3478/udp"
     volumes:
-      - ./config:/etc/headscale
+      - ./config:/etc/headscale:ro
       - ./data:/var/lib/headscale
       - ./run:/var/run/headscale
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+    pids_limit: 256
     healthcheck:
       test: ["CMD", "headscale", "health"]
       interval: 30s
@@ -552,15 +568,17 @@ Best when you have many services, need CNAMEs/wildcards, or already run corporat
        image: adguard/adguardhome:v0.107.79
        container_name: adguardhome
        restart: unless-stopped
-       network_mode: host
-      security_opt:
-        - no-new-privileges:true
-      cap_drop:
-        - ALL
-      cap_add:
-        - NET_BIND_SERVICE
-      read_only: true
-      # Note: network_mode: host shares the host loopback (127.0.0.1:8080/3000/9090).
+        network_mode: host
+       security_opt:
+         - no-new-privileges:true
+       cap_drop:
+         - ALL
+       cap_add:
+         - NET_BIND_SERVICE
+       read_only: true
+       tmpfs:
+         - /tmp
+       # Note: network_mode: host shares the host loopback (127.0.0.1:8080/3000/9090).
        volumes:
          - ./work:/opt/adguardhome/work
          - ./conf:/opt/adguardhome/conf
@@ -675,17 +693,25 @@ Headplane (`0.8.3`) provides a web console for nodes, keys, and routes.
          - ./headplane/data:/var/lib/headplane
          - ./config/config.yaml:/etc/headscale/config.yaml:ro
        healthcheck:
-         test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/admin/healthz"]
+         test: ["CMD", "/bin/hp_healthcheck"]
          interval: 30s
          timeout: 5s
          retries: 3
    ```
-   For Host Caddy, route `/admin*` inside `hs.example.com { ... }` before the default `reverse_proxy 127.0.0.1:8080`:
+   For Host Caddy, route `/admin` inside `hs.example.com { ... }` before the default `reverse_proxy 127.0.0.1:8080`:
    ```caddyfile
-   handle /admin* {
-       # Restrict to trusted admin IPs or wrap with basic_auth / proxy SSO
+   @adminAllowed {
+       path_regexp admin (?i)^/admin(/|$)
+       remote_ip 203.0.113.50/32 100.64.0.0/10 fd7a:115c:a1e0::/48
+   }
+   handle @adminAllowed {
        reverse_proxy 127.0.0.1:3000
    }
+   @adminDenied {
+       path_regexp admin (?i)^/admin(/|$)
+       not remote_ip 203.0.113.50/32 100.64.0.0/10 fd7a:115c:a1e0::/48
+   }
+   respond @adminDenied 403
    ```
 3. **Headplane Security:**
    - Keep `integration.docker.enabled: false` and **do not mount `/var/run/docker.sock`** — Docker socket access equals `root` on the host.
@@ -749,22 +775,32 @@ Critical files: `/opt/headscale/config/` (`config.yaml`, `acl.hujson`) and `/opt
 For a consistent live SQLite backup, use `.backup` instead of `cp` (direct file reads or `cp` during writes can cause `database is locked` or corrupt snapshots). Install `sqlite3` and `age`, verify `PRAGMA integrity_check` on the snapshot, encrypt the entire bundle, and keep 14 days of local retention (`/usr/local/sbin/headscale-backup.sh`, template: [examples/backups/headscale-backup.sh](examples/backups/headscale-backup.sh)):
 
 ```bash
-#!/bin/sh
-set -eu
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
 DEST="/var/backups/headscale"
 AGE_PUBKEY="age1YOUR_PUBLIC_KEY_HERE"
 STAMP="$(date +%F-%H%M)"
 TMPDIR="$(mktemp -d)"
-trap 'rm -rf "$TMPDIR"' EXIT
+STAGE="$DEST/.headscale-$STAMP.tar.gz.age.tmp"
+trap 'rm -rf "$TMPDIR" "$STAGE"' EXIT
 
 mkdir -p "$DEST"
+chmod 700 "$DEST"
 sqlite3 /opt/headscale/data/db.sqlite ".backup '$TMPDIR/db.sqlite'"
 sqlite3 "$TMPDIR/db.sqlite" "PRAGMA integrity_check;" | grep -qx ok
+cfg_files=(config.yaml acl.hujson)
+for opt in oidc_secret derp.yaml extra-records.json; do
+  [ -f "/opt/headscale/config/$opt" ] && cfg_files+=("$opt")
+done
+data_files=(noise_private.key)
+[ -f "/opt/headscale/data/derp_server_private.key" ] && data_files+=(derp_server_private.key)
 tar -czf - \
   -C "$TMPDIR" db.sqlite \
-  -C /opt/headscale/config config.yaml acl.hujson \
-  -C /opt/headscale/data noise_private.key derp_server_private.key \
-  | age -r "$AGE_PUBKEY" > "$DEST/headscale-$STAMP.tar.gz.age"
+  -C /opt/headscale/config "${cfg_files[@]}" \
+  -C /opt/headscale/data "${data_files[@]}" \
+  | age -r "$AGE_PUBKEY" > "$STAGE"
+mv "$STAGE" "$DEST/headscale-$STAMP.tar.gz.age"
 
 find "$DEST" -type f -name 'headscale-*.tar.gz.age' -mtime +14 -delete
 ```

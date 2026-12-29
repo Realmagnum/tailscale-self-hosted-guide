@@ -24,6 +24,8 @@
     headscale_bridge_gateway: "172.28.0.1"
     headscale_allow_public_ssh: false
     headscale_harden_sshd: true
+    headscale_permit_root_login: "prohibit-password"
+    headscale_admin_user: "root"
     headscale_admin_authorized_keys_path: "/root/.ssh/authorized_keys"
     headscale_sshd_kex_algorithms: ""
     headscale_age_pubkey: ""
@@ -133,9 +135,23 @@
       register: ufw_allow_ssh_cidr
       changed_when: "'Skipping' not in ufw_allow_ssh_cidr.stdout"
 
-    - name: Remove open SSH UFW rule when management CIDRs are enforced
+    - name: Assert non-root admin user when PermitRootLogin is disabled
+      ansible.builtin.assert:
+        that:
+          - headscale_permit_root_login != 'no' or
+            (headscale_admin_user != 'root' and not headscale_admin_authorized_keys_path.startswith('/root/'))
+        fail_msg: >-
+          Refusing PermitRootLogin=no with root user/authorized_keys.
+          Set headscale_admin_user and non-root authorized_keys_path.
+      when: headscale_harden_sshd | bool
+
+    - name: Remove open SSH UFW rules when management CIDRs are enforced
       ansible.builtin.command:
-        cmd: "ufw delete allow {{ headscale_ssh_port }}/tcp"
+        cmd: "ufw delete allow {{ item }}"
+      loop:
+        - "{{ headscale_ssh_port }}/tcp"
+        - "{{ headscale_ssh_port }}"
+        - "OpenSSH"
       when: headscale_ssh_allowed_cidrs | length > 0
       register: ufw_del_ssh
       failed_when: false
@@ -164,21 +180,33 @@
         fail_msg: "Refusing to disable SSH passwords without non-empty authorized_keys."
       when: headscale_harden_sshd | bool
 
+    - name: Ensure sshd_config.d directory exists
+      ansible.builtin.file:
+        path: /etc/ssh/sshd_config.d
+        state: directory
+        mode: "0755"
+      when: headscale_harden_sshd | bool
+
     - name: Configure sshd baseline hardening drop-in
       ansible.builtin.copy:
-        dest: /etc/ssh/sshd_config.d/99-headscale-hardening.conf
+        dest: /etc/ssh/sshd_config.d/00-headscale-hardening.conf
         mode: "0644"
-        validate: "sshd -t -f %s"
         content: |
           PasswordAuthentication no
           KbdInteractiveAuthentication no
-          PermitRootLogin no
+          PermitRootLogin {{ headscale_permit_root_login }}
           PubkeyAuthentication yes
           {% if headscale_sshd_kex_algorithms | length > 0 %}
           KexAlgorithms {{ headscale_sshd_kex_algorithms }}
           {% endif %}
       when: headscale_harden_sshd | bool
       notify: Reload ssh
+
+    - name: Validate full sshd configuration
+      ansible.builtin.command:
+        cmd: sshd -t
+      changed_when: false
+      when: headscale_harden_sshd | bool
 
     - name: Set UFW default incoming policy
       ansible.builtin.command:
@@ -414,6 +442,7 @@
           auto_update:
             enabled: false
           disable_check_updates: true
+      notify: Restart headscale
 
     - name: Create starter default-deny acl.hujson if missing
       ansible.builtin.copy:
@@ -425,11 +454,49 @@
             "grants": []
           }
 
-    - name: Validate Headscale configuration
-      ansible.builtin.command:
-        cmd: docker compose run --rm headscale configtest
-        chdir: "{{ headscale_dir }}"
-      changed_when: false
+    - name: Validate Headscale configuration in disposable container
+      block:
+        - name: Create temporary configtest directory
+          ansible.builtin.tempfile:
+            state: directory
+            prefix: hs-cfgtest-
+          register: hs_cfgtest_dir
+
+        - name: Create temp config, data, and run subdirectories
+          ansible.builtin.file:
+            path: "{{ hs_cfgtest_dir.path }}/{{ item }}"
+            state: directory
+            mode: "0700"
+          loop:
+            - config
+            - data
+            - run
+
+        - name: Copy config.yaml and acl.hujson into temp configtest directory
+          ansible.builtin.copy:
+            src: "{{ headscale_dir }}/config/{{ item }}"
+            dest: "{{ hs_cfgtest_dir.path }}/config/{{ item }}"
+            remote_src: true
+            mode: "0640"
+          loop:
+            - config.yaml
+            - acl.hujson
+
+        - name: Run headscale configtest without touching live SQLite
+          ansible.builtin.command:
+            cmd: >-
+              docker run --rm --network none
+              -v {{ hs_cfgtest_dir.path }}/config:/etc/headscale:ro
+              -v {{ hs_cfgtest_dir.path }}/data:/var/lib/headscale
+              -v {{ hs_cfgtest_dir.path }}/run:/var/run/headscale
+              headscale/headscale:{{ headscale_version }} configtest
+          changed_when: false
+      always:
+        - name: Remove temporary configtest directory
+          ansible.builtin.file:
+            path: "{{ hs_cfgtest_dir.path }}"
+            state: absent
+          when: hs_cfgtest_dir.path is defined
 
     - name: Start or update Headscale stack
       ansible.builtin.command:
@@ -453,9 +520,14 @@
           HEADSCALE_DIR="${HEADSCALE_DIR:-{{ headscale_dir }}}"
           AGE_PUBKEY="${AGE_PUBKEY:-{{ headscale_age_pubkey }}}"
           RETENTION_DAYS="${RETENTION_DAYS:-{{ headscale_backup_retention_days }}}"
+          if [ -z "$AGE_PUBKEY" ] || [ "$AGE_PUBKEY" = "age1YOUR_PUBLIC_KEY_HERE" ]; then
+            printf 'ERROR: set a valid AGE_PUBKEY\n' >&2
+            exit 1
+          fi
           STAMP="$(date +%F-%H%M)"
           TMPDIR="$(mktemp -d)"
-          trap 'rm -rf "$TMPDIR"' EXIT
+          STAGE="$DEST/.headscale-$STAMP.tar.gz.age.tmp"
+          trap 'rm -rf "$TMPDIR" "$STAGE"' EXIT
           mkdir -p "$DEST"
           chmod 700 "$DEST"
           sqlite3 "$HEADSCALE_DIR/data/db.sqlite" ".backup '$TMPDIR/db.sqlite'"
@@ -464,12 +536,14 @@
           for opt in oidc_secret derp.yaml extra-records.json; do
             [ -f "$HEADSCALE_DIR/config/$opt" ] && cfg_files+=("$opt")
           done
+          data_files=(noise_private.key)
+          [ -f "$HEADSCALE_DIR/data/derp_server_private.key" ] && data_files+=(derp_server_private.key)
           tar -czf - \
             -C "$TMPDIR" db.sqlite \
             -C "$HEADSCALE_DIR/config" "${cfg_files[@]}" \
-            -C "$HEADSCALE_DIR/data" noise_private.key derp_server_private.key \
-            | age -r "$AGE_PUBKEY" > "$TMPDIR/headscale-$STAMP.tar.gz.age"
-          mv "$TMPDIR/headscale-$STAMP.tar.gz.age" "$DEST/headscale-$STAMP.tar.gz.age"
+            -C "$HEADSCALE_DIR/data" "${data_files[@]}" \
+            | age -r "$AGE_PUBKEY" > "$STAGE"
+          mv "$STAGE" "$DEST/headscale-$STAMP.tar.gz.age"
           find "$DEST" -type f -name 'headscale-*.tar.gz.age' -mtime +"$RETENTION_DAYS" -delete
       when: headscale_age_pubkey | length > 0
 
@@ -503,3 +577,9 @@
       ansible.builtin.systemd:
         name: ssh
         state: reloaded
+
+    - name: Restart headscale
+      ansible.builtin.command:
+        cmd: docker compose restart headscale
+        chdir: "{{ headscale_dir }}"
+      changed_when: true

@@ -27,10 +27,17 @@ send_webhook() {
       ;;
   esac
   if [ -n "$WEBHOOK_TOKEN" ]; then
-    printf 'header = "Authorization: Bearer %s"\n' "$WEBHOOK_TOKEN" \
-      | curl -fsS --connect-timeout 5 --max-time 10 --config - -d "$msg" "$WEBHOOK_URL" >/dev/null || true
+    safe_token="${WEBHOOK_TOKEN//\"/}"
+    safe_token="${safe_token//$'\n'/}"
+    safe_token="${safe_token//$'\r'/}"
+    if ! printf 'header = "Authorization: Bearer %s"\n' "$safe_token" \
+      | curl -fsS --connect-timeout 5 --max-time 10 --config - -d "$msg" "$WEBHOOK_URL" >/dev/null; then
+      printf 'WARN: webhook delivery failed\n' >&2
+    fi
   else
-    curl -fsS --connect-timeout 5 --max-time 10 -d "$msg" "$WEBHOOK_URL" >/dev/null || true
+    if ! curl -fsS --connect-timeout 5 --max-time 10 -d "$msg" "$WEBHOOK_URL" >/dev/null; then
+      printf 'WARN: webhook delivery failed\n' >&2
+    fi
   fi
 }
 

@@ -100,11 +100,21 @@ Deploy from GitHub Actions or GitLab CI into private servers without opening SSH
 2. Mint a short-lived ephemeral key (`hs preauthkeys create --ephemeral --tags tag:ci --expiration 1h`) and pass it as a protected-environment secret (`TS_AUTHKEY`):
    ```yaml
    - name: Connect to private tailnet
+     env:
+       TS_AUTHKEY: ${{ secrets.TS_AUTHKEY }}
+       TS_HOST: ci-${{ github.run_id }}
      run: |
-       curl -fsSL https://tailscale.com/install.sh | sh
-       sudo tailscale up --login-server=https://hs.example.com --authkey="${{ secrets.TS_AUTHKEY }}" --hostname="ci-${{ github.run_id }}"
+       . /etc/os-release
+       curl -fsSL "https://pkgs.tailscale.com/stable/${ID}/${VERSION_CODENAME}.noarmor.gpg" | sudo tee /usr/share/keyrings/tailscale-archive-keyring.gpg >/dev/null
+       printf 'deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] https://pkgs.tailscale.com/stable/%s %s main\n' "${ID}" "${VERSION_CODENAME}" | sudo tee /etc/apt/sources.list.d/tailscale.list >/dev/null
+       sudo apt-get update && sudo apt-get install -y tailscale
+       trap 'sudo rm -f /run/tailscale-authkey' EXIT
+       umask 077 && printf '%s' "$TS_AUTHKEY" | sudo tee /run/tailscale-authkey >/dev/null
+       sudo tailscale up --login-server=https://hs.example.com --authkey=file:/run/tailscale-authkey --hostname="$TS_HOST"
    - name: Deploy over tailnet
-     run: ssh -o StrictHostKeyChecking=accept-new deploy@100.64.0.20 "systemctl reload app"
+     run: |
+       printf '%s\n' "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+       ssh -o StrictHostKeyChecking=yes deploy@100.64.0.20 "systemctl reload app"
    - name: Disconnect ephemeral node
      if: always()
      run: sudo tailscale logout || true

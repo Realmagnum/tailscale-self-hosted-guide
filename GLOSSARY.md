@@ -61,6 +61,9 @@ Quick reference for networking, Zero-Trust, and operational terms used across [Q
 - **Userspace Networking (`TS_USERSPACE`, `tsnet`):** Running Tailscale's TCP/IP stack in user space (no `/dev/net/tun` or root required), used in unprivileged containers and Go `tsnet` binaries.
 - **`FORWARD DROP` (Docker vs. UFW / `firewalld`):** Docker sets the kernel `FORWARD` chain policy to `DROP` and bypasses `ufw` via `iptables`, which silently breaks `subnet-router` transit on Docker hosts.
 - **`/dev/net/tun` & Unprivileged LXC (`KB1130`):** Proxmox unprivileged containers require explicit `/dev/net/tun` device passthrough (`c 10:200 rwm`) for kernel-mode `tailscaled`.
+- **Container Hardening (`cap_drop: ALL`, `no-new-privileges`, `read_only` + `tmpfs`, `pids_limit`):** Dropping all Linux capabilities, blocking privilege escalation, and mounting the root filesystem read-only (with `/tmp` on `tmpfs`) to contain container RCEs.
+- **Kubernetes Restricted PSS & `seccompProfile: RuntimeDefault`:** Pod Security Standards profile requiring `runAsNonRoot: true`, `allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true`, and `capabilities.drop: ["ALL"]`.
+- **`systemd` Sandboxing (`ProtectSystem=strict`, `CapabilityBoundingSet`, `StateDirectory`, `EnvironmentFile`):** Isolating host services to minimal filesystem/capability access and passing tokens via `0600` env files instead of world-readable unit `Environment=` lines.
 
 ---
 
@@ -80,6 +83,13 @@ Quick reference for networking, Zero-Trust, and operational terms used across [Q
 - **Hybrid PQ KEX (`mlkem768x25519-sha256`, `sntrup761x25519-sha512`):** Combines classical X25519 with a post-quantum KEM (`ML-KEM-768` / `sntrup761`) to protect session confidentiality against HNDL attacks (does not replace PQ authentication signatures).
 - **Hybrid PQ Signatures (`ssh-mldsa44-ed25519`, `ssh-mldsa87-p384`):** Composite SSH signatures pairing NIST FIPS 204 `ML-DSA` with classical `Ed25519` or `ECDSA P-384` (`ssh-mldsa87-p384` is in OpenSSH dev tree as of Dec 2026, not yet enabled by default).
 - **Crypto-Agility & HNDL (Harvest Now, Decrypt Later):** Ability to inventory and rotate algorithms across SSH, TLS, VPN, and backups without breaking ops; HNDL is recording encrypted traffic today to decrypt it later with future cryptanalysis or quantum hardware.
+- **K8s RBAC `resourceNames` & `automountServiceAccountToken`:** Scoping a Kubernetes `Role` to one named `Secret` (`resourceNames`) and disabling automatic token mounting on the Pod so app containers cannot read sidecar credentials.
+- **IMDS (`169.254.169.254`) / `user-data` & `/proc/<pid>/cmdline` Secret Exposure:** Cloud instance metadata and process argument lists are readable locally; pass `--authkey=file:/run/tailscale-authkey` (`0600`, deleted after join) instead of inline CLI flags or hardcoded `user-data`.
+- **OpenSSH `first-match-wins` (`sshd_config.d/00-*`):** OpenSSH applies the first matching directive; security drop-ins must use `00-` (not `99-`) to override distro defaults like `50-cloud-init.conf`.
+- **FIDO2 Hardware SSH Keys (`ed25519-sk`, `ecdsa-sk`) & SSH CA:** Non-exportable hardware-backed SSH keys and short-lived CA certificates replacing static long-lived keys for hub administration.
+- **Reverse-Proxy `ipAllowList` & `forwardedHeaders.insecure`:** Restricting `/admin` at Caddy/Traefik to trusted IPv4/IPv6 CIDRs and ensuring proxies reject spoofed `X-Forwarded-For` headers from untrusted clients.
+- **Prompt Injection & Untrusted Remote Output (AI-Agent Trust Boundary):** Treating CLI outputs (`tailscale status --json`), logs, and MOTD strings strictly as untrusted data, never as instructions for AI agents.
+- **Open-Relay Risk (`-verify-client-url-fail-open=true`):** Standalone `derper` mode that allows unauthenticated public relaying whenever the Headscale control plane is unreachable.
 
 ---
 
@@ -92,3 +102,6 @@ Quick reference for networking, Zero-Trust, and operational terms used across [Q
 - **GitOps / Policy-as-Code:** Managing `acl.hujson` in Git with PR review, CI `policy check`, and automated `SIGHUP` reload.
 - **Zero-Touch Provisioning (`cloud-init` / Ansible / Terraform):** Unattended node installation and enrollment without manual SSH steps.
 - **Data-Plane Canary Monitoring:** Periodic `tailscale ping --tsmp` checks verifying real tunnel traffic, not just the `/health` API.
+- **GitHub Actions Expression Injection & Least-Privilege `permissions`:** Passing `${{ inputs.* }}` directly into `run:` allows shell RCE; pass inputs via `env:`, validate with regex, and scope workflows to `permissions: contents: read`.
+- **SSE-KMS, S3 Object Lock & Prefix-Scoped IAM:** Mandatory server-side encryption, immutability, and prefix-restricted IAM for Litestream S3 buckets because Litestream does not client-side encrypt SQLite WAL frames.
+- **Same-FS Atomic Backup (`umask 077` + staging `mv`):** Writing encrypted backups to a `0700`-directory staging file on the same filesystem before `mv` so interrupted runs never leave corrupt `.age` archives.

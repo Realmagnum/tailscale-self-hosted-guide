@@ -86,6 +86,11 @@ def is_online(node: dict) -> bool | None:
     return None
 
 
+class NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise ValueError(f"HTTP redirects are not allowed for WEBHOOK_URL: {newurl}")
+
+
 def send_alert(
     message: str,
     webhook_url: str,
@@ -105,7 +110,8 @@ def send_alert(
     else:
         payload = message.encode("utf-8")
     req = urllib.request.Request(webhook_url, data=payload, headers=headers, method="POST")
-    with urllib.request.urlopen(req, timeout=10):
+    opener = urllib.request.build_opener(NoRedirectHandler())
+    with opener.open(req, timeout=10):
         pass
 
 

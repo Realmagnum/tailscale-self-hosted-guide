@@ -72,8 +72,10 @@ spec:
               cpu: 250m
               memory: 128Mi
           volumeMounts:
-            - name: tmp
+            - name: app-tmp
               mountPath: /tmp
+            - name: app-cache
+              mountPath: /var/cache/nginx
         - name: tailscale
           image: tailscale/tailscale:v1.104.4
           securityContext:
@@ -102,14 +104,30 @@ spec:
               value: "true"
             - name: TS_EXTRA_ARGS
               value: "--login-server=https://hs.example.com --hostname=k8s-internal-app"
+            - name: TS_SOCKET
+              value: "/var/run/tailscale/tailscaled.sock"
+            - name: TS_STATE_DIR
+              value: "/var/lib/tailscale"
           volumeMounts:
             - name: kube-api-access
               mountPath: /var/run/secrets/kubernetes.io/serviceaccount
               readOnly: true
-            - name: tmp
+            - name: ts-tmp
               mountPath: /tmp
+            - name: ts-run
+              mountPath: /var/run/tailscale
+            - name: ts-state
+              mountPath: /var/lib/tailscale
       volumes:
-        - name: tmp
+        - name: app-tmp
+          emptyDir: {}
+        - name: app-cache
+          emptyDir: {}
+        - name: ts-tmp
+          emptyDir: {}
+        - name: ts-run
+          emptyDir: {}
+        - name: ts-state
           emptyDir: {}
         - name: kube-api-access
           projected:

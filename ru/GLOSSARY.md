@@ -61,6 +61,9 @@
 - **Userspace Networking (`TS_USERSPACE`, `tsnet`):** работа сетевого стека Tailscale в пространстве пользователя (без `/dev/net/tun` и прав root) для контейнеров и Go-бинарников `tsnet`.
 - **`FORWARD DROP` (Docker против UFW / `firewalld`):** Docker выставляет политику цепочки `FORWARD` в `DROP` и обходит `ufw` через `iptables`, что молча ломает транзит `subnet-router` на Docker-хостах.
 - **`/dev/net/tun` и непривилегированный LXC (`KB1130`):** в непривилегированных контейнерах Proxmox нужен явный проброс `/dev/net/tun` (`c 10:200 rwm`) для работы `tailscaled` в режиме ядра.
+- **Харденинг контейнеров (`cap_drop: ALL`, `no-new-privileges`, `read_only` + `tmpfs`, `pids_limit`):** сброс всех Linux capabilities, запрет повышения привилегий и корневая ФС только на чтение (с `/tmp` в `tmpfs`) для сдерживания RCE.
+- **Kubernetes Restricted PSS и `seccompProfile: RuntimeDefault`:** строгий профиль изоляции подов (`runAsNonRoot: true`, `allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true`, `capabilities.drop: ["ALL"]`).
+- **Sandboxing в `systemd` (`ProtectSystem=strict`, `CapabilityBoundingSet`, `StateDirectory`, `EnvironmentFile`):** ограничение прав сервисов на ФС/capabilities и передача токенов через файл `0600` вместо открытых `Environment=` в юните.
 
 ---
 
@@ -80,6 +83,13 @@
 - **Гибридный PQ KEX (`mlkem768x25519-sha256`, `sntrup761x25519-sha512`):** комбинация классического X25519 и постквантового KEM (`ML-KEM-768` / `sntrup761`), защищающая конфиденциальность сессии от атак HNDL (не заменяет постквантовую подпись аутентификации).
 - **Гибридные PQ-подписи (`ssh-mldsa44-ed25519`, `ssh-mldsa87-p384`):** составные SSH-подписи, объединяющие NIST FIPS 204 `ML-DSA` с классическим `Ed25519` или `ECDSA P-384` (`ssh-mldsa87-p384` на декабрь 2026 года в dev-ветке OpenSSH, не включена по умолчанию).
 - **Крипто-агильность (Crypto-Agility) и HNDL (Harvest Now, Decrypt Later):** способность инвентаризировать и менять алгоритмы в SSH, TLS, VPN и бэкапах без поломки эксплуатации; HNDL — запись зашифрованного трафика сейчас для будущей расшифровки.
+- **K8s RBAC `resourceNames` и `automountServiceAccountToken`:** ограничение `Role` одним конкретным `Secret` (`resourceNames`) и отключение автомонтирования токена на Pod, чтобы прикладной контейнер не читал креды sidecar.
+- **Утечка секретов через IMDS (`169.254.169.254`), `user-data` и `/proc/<pid>/cmdline`:** метаданные облака и аргументы процессов видны локально; передавайте ключ через `--authkey=file:/run/tailscale-authkey` (`0600` с удалением), а не в `argv` или `user-data`.
+- **Правило OpenSSH `first-match-wins` (`sshd_config.d/00-*`):** OpenSSH применяет первую встреченную директиву; drop-in харденинга должен начинаться с `00-` (а не `99-`), чтобы перекрыть `50-cloud-init.conf`.
+- **Аппаратные FIDO2-ключи (`ed25519-sk`, `ecdsa-sk`) и SSH CA:** неэкспортируемые аппаратные ключи и короткоживущие сертификаты вместо статических ключей для администрирования хаба.
+- **Обратный прокси `ipAllowList` и `forwardedHeaders.insecure`:** ограничение `/admin` в Caddy/Traefik по доверенным IPv4/IPv6 CIDR и защита от подделки `X-Forwarded-For` внешними клиентами.
+- **Prompt Injection и недоверенный удалённый вывод (AI-Agent Trust Boundary):** трактовка вывода CLI (`tailscale status --json`), логов и MOTD строго как недоверенных данных, а не инструкций для AI-агента.
+- **Риск открытого релея (`-verify-client-url-fail-open=true`):** режим standalone `derper`, разрешающий неаутентифицированную ретрансляцию всем желающим при падении Headscale.
 
 ---
 
@@ -92,3 +102,6 @@
 - **GitOps / Policy-as-Code:** хранение `acl.hujson` в Git с ревью PR, прогоном `policy check` в CI и автоматическим `SIGHUP`.
 - **Zero-Touch Provisioning (`cloud-init` / Ansible / Terraform):** автоматическая установка и ввод узлов в сеть без ручного SSH.
 - **Канарейка data plane:** периодический запуск `tailscale ping --tsmp` для проверки реального туннеля, а не только API `/health`.
+- **GitHub Actions Expression Injection и минимальные `permissions`:** подстановка `${{ inputs.* }}` прямо в `run:` даёт RCE; передавайте параметры через `env:`, валидируйте regex и ставьте `permissions: contents: read`.
+- **SSE-KMS, S3 Object Lock и IAM на префикс:** обязательное шифрование и защита на стороне S3 для Litestream, так как WAL-сегменты реплицируются без клиентского шифрования.
+- **Атомарный бэкап на одной ФС (`umask 077` + staging `mv`):** запись `.age`-архива во временный файл в том же каталоге `0700` перед `mv`, чтобы обрыв не оставлял битых файлов.

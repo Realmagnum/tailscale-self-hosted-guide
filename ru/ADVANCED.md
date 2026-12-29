@@ -79,7 +79,7 @@ Headscale `0.29.9` поддерживает блок `"tests"` в HuJSON (`cmd/h
        }
 
        @tailnetOnly {
-           path_regexp (?i)^/(admin|webhook)(/|$)
+           path_regexp tailnet (?i)^/(admin|webhook)(/|$)
            not remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48
        }
        respond @tailnetOnly 403

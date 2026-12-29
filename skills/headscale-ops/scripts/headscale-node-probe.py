@@ -10,7 +10,7 @@ Environment variables:
   PROBE_TAGS      Comma-separated tags to probe (default: PROBE_TAG or "tag:srv")
   STALE_MINUTES   Threshold in minutes before a node is considered stale (default: 15)
   ALLOW_EMPTY     Set to "1" to allow zero matched nodes without returning exit code 2
-  WEBHOOK_URL     Optional HTTP(S) endpoint for alerts
+  WEBHOOK_URL     Optional HTTPS endpoint for alerts
   WEBHOOK_TOKEN   Optional Bearer token for Authorization header
   WEBHOOK_FORMAT  "text" (default, for ntfy/plain) or "json" (for Slack/Discord/webhooks)
 
@@ -86,6 +86,11 @@ def is_online(node: dict) -> bool | None:
     return None
 
 
+class NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise ValueError(f"HTTP redirects are not allowed for WEBHOOK_URL: {newurl}")
+
+
 def send_alert(
     message: str,
     webhook_url: str,
@@ -105,7 +110,8 @@ def send_alert(
     else:
         payload = message.encode("utf-8")
     req = urllib.request.Request(webhook_url, data=payload, headers=headers, method="POST")
-    with urllib.request.urlopen(req, timeout=10):
+    opener = urllib.request.build_opener(NoRedirectHandler())
+    with opener.open(req, timeout=10):
         pass
 
 

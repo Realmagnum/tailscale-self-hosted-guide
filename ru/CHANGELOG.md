@@ -2,6 +2,12 @@
 
 🌐 [English version](../CHANGELOG.md) · **Русский**
 
+## v1.7.1 (2026-12-29) — Исправления по итогам повторного аудита, SHA-пиннинг CI и обогащение глоссария
+
+- **Ansible и `cloud-init`:** убран дефолтный SSH-lockout (`PermitRootLogin no`) в `ansible-headscale-hub.yml`, drop-in переименован в `00-headscale-hardening.conf` (`first-match-wins`), добавлены `sshd -t`, очистка UFW-правил, `configtest` во временном контейнере и handler `Restart headscale`; добавлены проверки пустого ключа и `trap` в `ansible-tailscale.yml` и `cloud-init-tailscale.yaml`.
+- **K8s, Compose и скрипты:** разделены `emptyDir`-тома и заданы `TS_SOCKET`/`TS_STATE_DIR` в `examples/k8s-sidecar/deployment.yaml`; исправлен healthcheck distroless Headplane (`/bin/hp_healthcheck`), добавлен IPv6 `fd7a:115c:a1e0::/48` в Traefik `ipAllowList`, `metrics_listen_addr` привязан к `127.0.0.1:9090`; добавлен staging `mv` на одной ФС в `headscale-backup.sh`, поддержка flow-YAML и `acls` в `headscale-audit.sh`, запрет редиректов в `headscale-node-probe.py`.
+- **CI, документация и глоссарий:** все GitHub Actions закреплены по commit SHA, в CI добавлены `caddy validate` и проверка YAML для K8s/Prometheus, синхронизированы `Headscale.md` и `CASE_STUDIES.md`, а [GLOSSARY.md](../GLOSSARY.md) / [ru/GLOSSARY.md](GLOSSARY.md) дополнены 13 DevSecOps-терминами.
+
 ## v1.7.0 (2026-12-29) — Комплексный DevSecOps-харденинг (P0 + P1)
 
 - **Периметр, K8s и CI/CD:** исправлен обход `@tailnetOnly` (`path_regexp (?i)^/(admin|webhook)(/|$)` + IPv6 tailnet) в `examples/edge-vps/Caddyfile`; ограничены права K8s RBAC через `resourceNames`, отключён `automountServiceAccountToken` и добавлен Restricted PSS в `examples/k8s-sidecar/deployment.yaml`; устранена инъекция выражений и добавлены минимальные `permissions` в `.github/workflows/*.yml`.

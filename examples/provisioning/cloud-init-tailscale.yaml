@@ -8,6 +8,7 @@ packages:
 
 runcmd:
   - |
+    set -eu
     . /etc/os-release
     curl -fsSL "https://pkgs.tailscale.com/stable/${ID}/${VERSION_CODENAME}.noarmor.gpg" \
       -o /usr/share/keyrings/tailscale-archive-keyring.gpg
@@ -16,7 +17,11 @@ runcmd:
     apt-get update
     DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get install -y tailscale
     systemctl enable --now tailscaled
+    if [ -z "${TS_AUTHKEY:-}" ] || [ "${TS_AUTHKEY}" = "PREAUTH_KEY_HERE" ]; then
+      echo "ERROR: TS_AUTHKEY must be fetched from a secrets manager at boot" >&2
+      exit 1
+    fi
+    trap 'rm -f /run/tailscale-authkey' EXIT
     umask 077
-    printf '%s' "${TS_AUTHKEY:-PREAUTH_KEY_HERE}" > /run/tailscale-authkey
+    printf '%s' "${TS_AUTHKEY}" > /run/tailscale-authkey
     tailscale up --login-server=https://hs.example.com --authkey=file:/run/tailscale-authkey
-    rm -f /run/tailscale-authkey

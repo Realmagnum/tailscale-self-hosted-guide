@@ -12,8 +12,8 @@ jobs:
   lint-and-test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
       - name: Validate repo links, LF, modes, parity, pins, and examples
@@ -37,12 +37,18 @@ jobs:
   headscale-config-validate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Validate Docker Compose files
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Validate Docker Compose, K8s & Prometheus YAML files
         run: |
           docker compose -f examples/pilot-caddy/compose.yaml config -q
           docker compose -f examples/hub-traefik-headplane/compose.yaml config -q
           docker compose -f examples/e2e-upgrade-test/compose.yaml config -q
+          python3 -c "import yaml,pathlib; [list(yaml.safe_load_all(pathlib.Path(p).read_text())) for p in ('examples/k8s-sidecar/deployment.yaml','examples/observability/prometheus-alerts.yml')]"
+      - name: Validate Caddyfiles
+        run: |
+          for cf in examples/pilot-caddy/Caddyfile examples/edge-vps/Caddyfile; do
+            docker run --rm -v "$PWD/$cf:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          done
       - name: Validate examples with headscale:0.29.9 configtest
         run: |
           for dir in examples/pilot-caddy examples/hub-traefik-headplane; do

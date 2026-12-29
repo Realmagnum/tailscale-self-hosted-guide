@@ -12,7 +12,7 @@ ProtectHome=yes
 PrivateTmp=yes
 CapabilityBoundingSet=CAP_NET_ADMIN
 AmbientCapabilities=CAP_NET_ADMIN
-ExecStart=/bin/sh -c 'NETDEV=$(ip -o route show default | awk "{print \$5}" | head -n1); [ -n "$NETDEV" ] && ethtool -K "$NETDEV" rx-udp-gro-forwarding on rx-gro-list off'
+ExecStart=/bin/sh -c 'NETDEV=$(ip -o route show default | awk '\''{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}'\''); [ -n "$NETDEV" ] && ethtool -K "$NETDEV" rx-udp-gro-forwarding on rx-gro-list off'
 
 [Install]
 WantedBy=multi-user.target
