@@ -23,11 +23,11 @@
 |---|---|
 | Компактный **All-in-One** на одном VPS | [Раздел 2](#2-подготовка-инфраструктуры) и [Раздел 5](#вариант-б-split-dns-через-adguard-home-масштабируемый-вариант) |
 | **OIDC** и подключение **Windows / macOS / Mobile** | [Раздел 4](#4-доступ-подключение-узлов-и-политика-grants) |
-| Публикация через **Edge VPS** из-за CGNAT/NAT | [Раздел 5](#публикация-выбранных-сервисов-в-интернет-сценарий-edge-vps) и [examples/edge-vps](../examples/edge-vps/Caddyfile) |
+| Публикация через **Edge VPS** из-за CGNAT/NAT | [ru/ADVANCED.md §2.1](ADVANCED.md#21-публикация-выбранных-сервисов-в-интернет-сценарий-edge-vps) и [examples/edge-vps](../examples/edge-vps/Caddyfile) |
 | **Proxmox LXC / Docker** subnet-router и MTU/GRO | [Раздел 6](#6-филиалы-subnet-router-и-точка-выхода-exit-node) |
 | Веб-консоль **Headplane 0.8.3** | [Раздел 7](#7-веб-интерфейс-управления-headplane--опционально) и [examples/hub-traefik-headplane](../examples/hub-traefik-headplane/) |
-| **Бэкапы (`age`), Litestream S3 и восстановление DR** | [Раздел 9](#бэкапы-и-аварийное-восстановление-dr) и [examples/backups](../examples/backups/) |
-| Обновление до **Headscale `0.30.x`** и E2E-репетиция | [Раздел 9](#нюансы-будущего-перехода-на-headscale-030x-по-данным-v0300-beta1) и [examples/e2e-upgrade-test](../examples/e2e-upgrade-test/) |
+| **Бэкапы (`age`), Litestream S3 и восстановление DR** | [Раздел 9](#бэкапы-и-аварийное-восстановление-dr) и [ru/ADVANCED.md §4.1](ADVANCED.md#41-непрерывная-репликация-sqlite-litestream--s3-и-ha-control-plane) |
+| Обновление до **Headscale `0.30.x`** и E2E-репетиция | [ru/ADVANCED.md §5](ADVANCED.md#5-переход-на-headscale-030x-и-e2e-репетиция) и [examples/e2e-upgrade-test](../examples/e2e-upgrade-test/) |
 | **4-слойная диагностика и Troubleshooting** | [Раздел 10](#10-приёмка-и-устранение-неполадок-troubleshooting) |
 | **Продакшен-кейсы и сценарии (CI/CD, Egress, IoT)** | [ru/CASE_STUDIES.md](CASE_STUDIES.md) |
 | **Трек 3: GitOps, IaC, K8s, `tsnet`, Prometheus, HA и 1000+ узлов** | [ru/ADVANCED.md](ADVANCED.md) |
@@ -96,15 +96,7 @@
 2. **Сервисы и филиалы:** публикация сервисов на `intra.example.com`, подключение офисных подсетей через subnet-router, при необходимости — Headplane и exit-node.
 3. **Эксплуатация:** автоматические бэкапы, мониторинг data plane, устранение единых точек отказа (SPOF).
 
-### Мультитенантность, Users (Namespaces) и Ownscale
-
-- **Один инстанс Headscale = один tailnet:** По архитектуре (см. FAQ Headscale) один инстанс управляет одной сетью: общим адресным пространством `100.64.0.0/10`, одним доменом MagicDNS (`base_domain`), одним файлом политики (`acl.hujson`) и одной базой данных.
-- **Users (ранее *Namespaces*, режим «multi-user») ≠ полноценная мультитенантность:** В ранних версиях Headscale эта сущность называлась **Namespaces**, в `0.29.x` — **Users** (`headscale users create`). Несколько пользователей (`team-a`, `team-b`, `infra`) позволяют логически разделить устройства **внутри одного tailnet** и разграничить трафик между ними через `grants` в `acl.hujson`. Но полноценной мультитенантности здесь нет: все пользователи делят общий диапазон IP, суффикс MagicDNS, настройки DNS, карту DERP и единый файл политики, без изолированной админки и отдельной БД на тенанта.
-- **Варианты для настоящей мультитенантности (изолированные tailnet для разных команд или клиентов):**
-  - **Отдельные инстансы Headscale:** по одному контейнеру Headscale + БД SQLite + поддомену (`hs-client-a.example.com`, `hs-client-b.example.com`) на каждого тенанта за общим прокси Caddy/Traefik. Сохраняет полный контроль над `config.yaml`, встроенным DERP и API Headscale / Headplane.
-  - **[Ownscale](https://ownscale.net/) (`BSD-3-Clause`, ранняя ветка `v0.1.x`):** open-source сервер координации и веб-консоль поверх Headscale для запуска **множества изолированных организаций (tailnet) на одном сервере**.
-    - *Как устроен:* два контейнера (`Caddy` + один процесс `Ownscale`), которые обслуживают веб-консоль (`console.<BASE_DOMAIN>`) с SSO/passkeys, **отдельный инстанс Headscale и БД SQLite на каждую организацию** (`<org>.<BASE_DOMAIN>`), встроенные HTTP-туннели (`<subdomain>-<org>.<CONTENT_DOMAIN>`) и непрерывную репликацию SQLite в S3/Azure/FTP.
-    - *Ограничения (`v0.1.16`, декабрь 2026):* нет встроенного DERP (используются DERP Tailscale, `ownscale.net` или свой отдельный `derper`); нет прямого `config.yaml` и API-ключей Headscale (настройки через консоль / `osa headscale`, нет `override_local_dns`, фиксированы диапазоны IP и срок ключей 180 дней); образы только `linux/amd64`; роли RBAC (`network_admin`, `it_admin`, `auditor`) пока равны `member`; нет автоимпорта из существующего Headscale (узлы перерегистрируются, политика переносится вручную); один аккаунт — одна организация; смена настроек DNS/аутентификации перезапускает инстанс Headscale этой организации.
+> **Про мультитенантность:** один инстанс Headscale управляет одним `tailnet` (`Users` лишь разделяют устройства внутри него). Про отдельные инстансы на тенанта и Ownscale см. [ru/ADVANCED.md §4.4](ADVANCED.md#44-мультитенантность-users-namespaces-и-ownscale).
 
 ---
 
@@ -573,58 +565,7 @@ dns:
 > - На Linux-клиентах при использовании корпоративного DNS включите `sudo tailscale set --accept-dns=true`.
 > - Не вешайте split-DNS на корневой домен `example.com`, если на нём же висит `hs.example.com`: при падении `dns-01` клиенты не смогут переподключиться к хабу.
 
-### Публикация выбранных сервисов в интернет (сценарий Edge VPS)
-
-Если внутренние сервисы (`n8n`, `Nextcloud`, `Vaultwarden`, клиентские порталы) работают за CGNAT или офисным NAT, их можно избирательно вывести в интернет через небольшой публичный **Edge VPS** (`tag:edge`) — без проброса входящих портов на офисном роутере и без раскрытия его реального IP:
-
-```text
-Интернет (HTTPS :443) ──► Edge VPS (Caddy, tag:edge) ══ WireGuard tailnet ══► Backend (tag:srv, 100.64.0.2:5678)
-                            │                                                     (за CGNAT/NAT,
-                            └─ /admin/*, /webhook/* только с 100.64.0.0/10         входящие порты закрыты)
-```
-
-1. **Разделение или совмещение с хабом:** предпочтительно вынести `edge-proxy` на отдельный VPS. При совмещении на хабе (all-in-one) **всегда** подключайте VPS с `--accept-dns=false` (иначе возникнет DNS-петля) и не анонсируйте с него маршруты или `exit-node`. Запускайте Caddy на хосте или с `network_mode: host`, чтобы он напрямую видел `tailscale0` (`100.64.x.x`).
-2. **Политика `grants` по принципу минимальных привилегий (`acl.hujson`):** разрешите `tag:edge` доступ **только** к конкретным портам публикуемых приложений на `tag:srv` (никогда `tcp:22` или `*`). При компрометации публичного VPS злоумышленник не попадёт по SSH на внутренние серверы и в другие подсети:
-   ```jsonc
-   {
-     "tagOwners": {
-       "tag:edge": ["infra@"],
-       "tag:srv": ["infra@"]
-     },
-     "grants": [
-       // Edge VPS видит ТОЛЬКО порты публикуемых приложений — без SSH (22) и LAN-подсетей
-       {
-         "src": ["tag:edge"],
-         "dst": ["tag:srv"],
-         "ip": ["tcp:5678", "tcp:8080"]
-       }
-     ]
-   }
-   ```
-3. **Конфиг Caddy с ограничением чувствительных путей (`/etc/caddy/Caddyfile`):**
-   ```caddyfile
-   app.example.com {
-       header {
-           Strict-Transport-Security "max-age=31536000; includeSubDomains"
-           X-Content-Type-Options "nosniff"
-           Referrer-Policy "strict-origin-when-cross-origin"
-           -Server
-       }
-
-       @tailnetOnly {
-           path /admin/* /webhook/*
-           not remote_ip 100.64.0.0/10
-       }
-       respond @tailnetOnly 403
-
-       reverse_proxy 100.64.0.2:5678
-   }
-   ```
-4. **Правила эксплуатации:**
-   - Разделяйте публичные имена (`app.example.com`), домен узлов (`ts.example.com`) и чисто внутренний `intra.example.com`.
-   - При ненадёжной локальной LAN привязывайте бэкенд на `tag:srv` к `100.64.0.2` (а не `0.0.0.0`) и доверяйте заголовку `X-Forwarded-For` только от Tailscale-IP edge VPS.
-   - Фильтр `not remote_ip 100.64.0.0/10` работает только при прямом приёме трафика на Caddy (без CDN-прокси перед ним) либо после настройки `trusted_proxies` в Caddy.
-   - **Ловушка доступа в админку:** если открыть `https://app.example.com/admin/` через публичный DNS, трафик пойдёт через интернет с публичного IP провайдера, и Caddy вернёт `403` даже при включённом Tailscale. Для доступа к `@tailnetOnly` переопределите `app.example.com → <tailscale-ip-edge>` во внутреннем split-DNS или вынесите админку на `app.intra.example.com`. Готовый шаблон: [examples/edge-vps/Caddyfile](../examples/edge-vps/Caddyfile).
+> **Публикация сервисов в интернет (Edge VPS):** для вывода отдельных приложений из-за CGNAT/NAT через публичный Caddy Edge VPS (`tag:edge`) см. [ru/ADVANCED.md §2.1](ADVANCED.md#21-публикация-выбранных-сервисов-в-интернет-сценарий-edge-vps) и [examples/edge-vps/Caddyfile](../examples/edge-vps/Caddyfile).
 
 ---
 
@@ -655,18 +596,9 @@ dns:
 
 По умолчанию шлюз делает SNAT: устройства в LAN видят трафик как исходящий от локального IP шлюза. Для двусторонней связи двух офисных LAN без SNAT настройте встречные маршруты на шлюзах и отключите SNAT (`--snat-subnet-routes=false`).
 
-**Скорость и подводные камни Linux `subnet-router`:**
-- **UDP GRO forwarding (ядро Linux ≥ 6.2):** на шлюзах с высокой нагрузкой включите агрегацию UDP на физическом сетевом интерфейсе (не на `tailscale0`), отключив `rx-gro-list`, чтобы избежать тихих потерь пакетов на границе TUN:
-  ```bash
-  NETDEV=$(ip -o route show default | awk '{print $5}' | head -n1)
-  sudo ethtool -K "$NETDEV" rx-udp-gro-forwarding on rx-gro-list off
-  ```
-  Настройки `ethtool` сбрасываются после перезагрузки, а `networkd-dispatcher` на минимальных ОС часто отсутствует — закрепите команду через `systemd`-юнит `/etc/systemd/system/tailscale-ethtool.service` (`Type=oneshot`, `After=network-online.target`; шаблон: [examples/systemd/tailscale-ethtool.service](../examples/systemd/tailscale-ethtool.service)).
-- **MTU / PMTUD в site-to-site:** интерфейс `tailscale0` использует MTU `1280` против `1500` в LAN. Если промежуточный фаервол режет ICMP `Fragmentation Needed`, мелкие пакеты идут, а HTTPS/SSH зависают. Включите TCP MSS clamping на шлюзе и сохраните правило после перезагрузки (`iptables-persistent` / `netfilter-persistent save`, либо `nftables` `tcp flags syn tcp option maxseg size set rt mtu`):
-  ```bash
-  sudo iptables -t mangle -A FORWARD -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu
-  ```
-- **Асимметричная маршрутизация без SNAT (`--snat-subnet-routes=false`):** добавьте на основном роутере офиса статические маршруты для `100.64.0.0/10` и удалённых LAN через локальный IP `subnet-router`. На multi-homed Linux-шлюзах переведите RPF в мягкий режим (`net.ipv4.conf.all.rp_filter = 2`), иначе ядро отбросит ответные пакеты.
+> **Высокая нагрузка и site-to-site без SNAT:** про `ethtool` UDP GRO forwarding, TCP MSS clamping, `--snat-subnet-routes=false` (`rp_filter=2`) и HA-пары шлюзов см. [ru/ADVANCED.md §2.2](ADVANCED.md#22-высоконагруженные-subnet-router-и-site-to-site-без-snat).
+
+**Подводные камни Linux `subnet-router`:**
 - **Выделенный чистый LXC/VM (не ставьте на Docker-хосты и гипервизоры):** Docker переводит политику цепочки `FORWARD` в `DROP` (блокируя транзит `tailscale0 ↔ LAN` без явных правил в `DOCKER-USER`) и смешивает legacy `iptables` с `nftables` дистрибутива. При конфликте бэкендов netfilter задайте `TS_DEBUG_FIREWALL_MODE=auto|iptables|nftables` в `/etc/default/tailscaled`. Вынос шлюза в отдельный минимальный LXC/VM убирает конфликты фаервола, не рвёт доступ в LAN при рестарте контейнеров и упрощает миграцию между гипервизорами.
 - **Локальные фаерволы (`ufw` / `firewalld`):** даже при `net.ipv4.ip_forward=1` `ufw` режет транзит при `DEFAULT_FORWARD_POLICY="DROP"` в `/etc/default/ufw`, а `firewalld` требует `firewall-cmd --permanent --add-masquerade`.
 - **Непривилегированный LXC / Proxmox (Tailscale KB1130):** пробросьте `/dev/net/tun` в `/etc/pve/lxc/<CTID>.conf` (`lxc.cgroup2.devices.allow: c 10:200 rwm` и `lxc.mount.entry: /dev/net/tun dev/net/tun none bind,create=file`, либо `pct set <CTID> --dev0 /dev/net/tun --features nesting=1`). Не используйте `--tun=userspace-networking` для `subnet-router` — он не управляет маршрутами ядра и сильно режет скорость.
@@ -674,7 +606,6 @@ dns:
 - **Ловушка `ts-forward` / `ts-input` для хостов LAN со своим клиентом Tailscale:** если на Linux/Docker-хосте в LAN уже стоит свой клиент Tailscale, его LAN-IP будет недоступен через `subnet-router`, потому что возвратные пакеты к `100.64.0.0/10` уходят в `tailscale0` и отбрасываются правилом `ts-forward` (а `ts-input` при `netfilter-mode=on` дропает пакеты от `100.64.0.0/10`, пришедшие не с `tailscale0`). Ходите к таким узлам напрямую по их Tailscale IP (`100.64.x.x`), а `subnet-router` используйте для устройств без клиента.
 - **Закрепляйте `ip_forward=1` и следите за `--stateful-filtering`:** при `net.ipv4.ip_forward=0` в LXC трафик в LAN и split-DNS к внутреннему резолверу тихо теряются даже при одобренном маршруте (ребут LXC не поможет — запишите в `/etc/sysctl.d/99-tailscale-forward.conf`). Держите `--stateful-filtering=false` (по умолчанию), если не нужно отбрасывать входящие потоки из tailnet.
 
-Для отказоустойчивости поднимите в том же филиале второй шлюз с тем же префиксом `10.42.0.0/24` (отключив на обоих шлюзах `--accept-routes=false`). В Headscale 0.29.9 встроенный HA-пробинг (`node.routes.ha`, интервал 10 с, таймаут 5 с) автоматически переключит трафик на резервный шлюз при отказе основного.
 
 ### Точка выхода в интернет (Exit-node)
 
@@ -803,36 +734,7 @@ Headplane (`0.8.3`) даёт веб-консоль для просмотра у�
   ```
   Рабочие станции Windows и macOS не должны отставать больше чем на одну минорную ветку от `stable`.
 
-### Нюансы будущего перехода на Headscale 0.30.x (по данным `v0.30.0-beta.1`)
-
-`v0.30.0-beta.1` — пререлиз; переводите продакшен на `0.30.x` только после выхода стабильного релиза и подтверждения совместимости Web UI (Headplane) и ваших скриптов.
-
-**Перед обновлением:**
-1. Обновитесь до последнего `0.29.x` — прямой апгрейд на `0.30` поддерживается только с `0.29.x`.
-2. Снимите бэкап БД: миграция необратима (таблицы ключей сливаются в `credentials` и удаляются; откат возможен только восстановлением БД вместе с образом `0.29.9`).
-3. Обновите все клиенты Tailscale минимум до `v1.86.0`.
-4. Убедитесь, что все узлы имеют адреса внутри `100.64.0.0/10` и `fd7a:115c:a1e0::/48` (если ранее меняли `prefixes`, выполните `headscale nodes backfillips` ещё на `0.29` — в `0.30` команда удалена).
-5. Заранее проверьте конфиг бинарником `0.30` без остановки сервера: `headscale check all /etc/headscale/config.yaml`. В `0.30` конфиг строго типизирован — неизвестный или удалённый ключ останавливает старт.
-6. Отрепетируйте обновление в тестовом Docker Compose: поднимите `0.29.9` с двумя тестовыми контейнерами Tailscale, снимите срез `users`/`nodes`/`machine_key`/`node_key`/IP, переключите образ на целевой `0.30.x` и убедитесь, что узлы вернулись в `online`, ключи/IP не изменились, а `tailscale ping` и `ping` проходят (готовый стенд: [examples/e2e-upgrade-test](../examples/e2e-upgrade-test/)).
-
-**Ключевые breaking changes:**
-- **Полная переработка CLI без переходного периода:** удалены флаги `--identifier`, `--name`, `--prefix`, `--auth-id`, `-f`; `--expiration` заменён на `--expiry`. CLI отказывается работать с сервером другой major/minor версии, а поля `-o json` переименованы.
-
-| Было (`0.29.x`) | Стало (`0.30.x`) |
-|---|---|
-| `headscale configtest` | `headscale check all` |
-| `headscale policy check -f acl.hujson` | `headscale check policy acl.hujson` |
-| `headscale health` *(в т.ч. Docker healthcheck)* | `headscale debug health` |
-| `headscale preauthkeys create -u 1` | `headscale auth keys create <user>` |
-| `headscale apikeys create` | `headscale api keys create` |
-| `headscale nodes list-routes` | `headscale nodes routes list` |
-| `headscale nodes approve-routes -i 4 -r ...` | `headscale nodes routes set 4 ...` |
-
-- **API и gRPC:** gRPC удалён; `/api/v1` объявлен устаревшим (удаление в `0.33`); добавлен совместимый Tailscale API (`/api/v2`) и OAuth-клиенты.
-- **Политики и маршруты:** в `grants.ip` допускается по одному порту или диапазону на элемент (`"tcp:80", "tcp:443"` вместо `"tcp:80,443"`); теги из auth-ключа должны существовать в `tagOwners` на момент регистрации; для `exit-node` должны быть одобрены **оба** маршрута `0.0.0.0/0` и `::/0`.
-- **Ключи:** каждый нужный старый ключ нужно использовать хотя бы раз на `0.30`/`0.31` (перехэширование с bcrypt на SHA-256), а legacy-ключи (`prefix.secret`, `hskey-auth-legacy-*`) перевыпустить до `0.32`.
-
-**Что нового в `0.30.x`:** встроенный ACME DNS-01 для `tailscale cert` / `tailscale serve`, `node.device_approval`, удалённое обновление клиентов (`headscale nodes update-client`), проба готовности `/ready` (HTTP `503` при старте/остановке) и перезагрузка TLS-сертификатов по `SIGHUP`.
+> **Переход на `0.30.x`:** в `0.30.x` переписан CLI, удалён gRPC и миграция БД необратима — не обновляйтесь туда автоматически. Подробный разбор и E2E-репетиция: [ru/ADVANCED.md §5](ADVANCED.md#5-переход-на-headscale-030x-и-e2e-репетиция).
 
 ### Бэкапы и аварийное восстановление (DR)
 
@@ -870,71 +772,19 @@ find "$DEST" -type f -name 'headscale-*.tar.gz.age' -mtime +14 -delete
 4. Выставьте права (`chmod 700 /opt/headscale/data && chmod 600 /opt/headscale/data/*.key`) и проверьте конфиг (`docker compose run --rm headscale configtest`).
 5. Запустите Headscale (`docker compose up -d`) и проверьте `curl -fsS https://hs.example.com/health`.
 
-**Непрерывная репликация SQLite (Litestream → S3):** если нужен RPO в секунды/минуты вместо ночных снимков (или хаб работает на PaaS/эфемерном диске), подключите **Litestream** для потоковой отправки SQLite WAL в 1–2 S3-совместимых бакета:
+> **Непрерывная репликация (Litestream → S3):** для RPO в секунды/минуты через потоковый WAL см. [ru/ADVANCED.md §4.1](ADVANCED.md#41-непрерывная-репликация-sqlite-litestream--s3-и-ha-control-plane) и [examples/backups/litestream.yml](../examples/backups/litestream.yml).
 
-```yaml
-dbs:
-  - path: /opt/headscale/data/db.sqlite
-    replicas:
-      - name: s3-primary
-        type: s3
-        bucket: headscale-backups
-        path: headscale
-        endpoint: https://s3.example.com
-        region: us-east-1
-        snapshot-interval: 1h
-        retention: 24h
+### Мониторинг
+
+Проверка `/health` подтверждает лишь живость API. Настройте регулярную канарейку по реальному туннелю:
+
+```bash
+tailscale ping --tsmp -c 1 --timeout 4s <peer-ip>
 ```
 
-Litestream реплицирует только `db.sqlite` — файлы `config.yaml`, `acl.hujson`, `noise_private.key` и `derp_server_private.key` сохраняйте отдельно (шифруйте через `age` или храните в менеджере секретов).
+Алерты отправляйте в Telegram/ntfy при 2+ провалах подряд. Без Prometheus (`:9090/metrics`) дополните канарейку скриптом [headscale-node-probe.py](skills/headscale-ops/scripts/headscale-node-probe.py) раз в 5 минут по `systemd` timer (`last_seen` для узлов `tag:srv`).
 
-### Мониторинг и устранение SPOF
-
-1. **Контролируйте не только control plane, но и data plane:** проверка `/health` подтверждает лишь живость API. Настройте регулярную канарейку с контрольного узла по реальному туннелю:
-   ```bash
-   tailscale ping --tsmp -c 1 --timeout 4s <peer-ip>
-   ```
-   Алерты отправляйте в Telegram/ntfy при 2+ провалах подряд. Если вы не разворачиваете Prometheus (`:9090/metrics`), дополните канарейку скриптом [headscale-node-probe.py](skills/headscale-ops/scripts/headscale-node-probe.py) раз в 5 минут через `systemd` timer: он проверяет `last_seen` узлов `tag:srv` через `headscale nodes list --output json` и шлёт алерт в `ntfy`/webhook *(в `0.30.x` имена полей `-o json` меняются)*.
-2. **Убирайте единые точки отказа в таком порядке:**
-   - Второй узел `dns-02` в другой локации и оба IP в `dns.nameservers.split`.
-   - Второй `subnet-router` в критичных филиалах.
-   - Отдельный `derper` в другом регионе (через `derp.paths`) или резервные публичные DERP в `derp.urls`, чтобы отказ одного VPS не прерывал связь за жёстким NAT.
-
-**Пример карты для отдельных multi-region `derper` (`/etc/headscale/derp.yaml`):** пользовательские регионы задаются с ID в диапазоне `900–999`:
-
-```yaml
-regions:
-  900:
-    regionid: 900
-    regioncode: east
-    regionname: "Relay East"
-    nodes:
-      - name: 900a
-        regionid: 900
-        hostname: derp-east.example.com
-        ipv4: 203.0.113.20
-        canport80: true
-        stunport: 3478
-        derpport: 443
-  901:
-    regionid: 901
-    regioncode: west
-    regionname: "Relay West"
-    nodes:
-      - name: 901a
-        regionid: 901
-        hostname: derp-west.example.com
-        ipv4: 203.0.113.21
-        canport80: true
-        stunport: 3478
-        derpport: 443
-```
-
-Запускайте `derper` с флагом `-verify-client-url=https://hs.example.com/verify`. Флаг `-verify-client-url-fail-open=false` запрещает ретрансляцию, если Headscale недоступен (строгая безопасность), а `true` сохраняет работу релея при временном простое control plane.
-
-**Границы масштабирования и поведение при простое:**
-- Headscale пересчитывает `netmap` на CPU при каждом изменении топологии (SQLite WAL при этом не является узким местом). Один хаб спокойно держит сотни статичных серверов, но при `~80+` часто меняющих сеть ноутбуках и телефонах нагрузка на CPU хаба заметно растёт.
-- При падении Headscale действующие P2P-туннели продолжают работать, но перезапущенные узлы не смогут получить `netmap` и ключи. Чтобы не попасть в **bootstrapping paradox** (узел не может разрезолвить `hs.example.com` до подъёма VPN), никогда не заворачивайте `hs.example.com` во внутренний split-DNS и держите резервную запись `hs.example.com` в `/etc/hosts` на критичных серверах.
+> **Устранение SPOF, отдельный DERP и масштаб:** про второй DNS/шлюз, отдельные multi-region `derper` (`derp.yaml`), защиту от bootstrapping paradox и шардирование на 250–1000+ узлов см. [ru/ADVANCED.md §4.2–4.3](ADVANCED.md#42-устранение-spof-и-отдельные-multi-region-derp-derpyaml).
 
 ---
 

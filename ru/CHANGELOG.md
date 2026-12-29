@@ -2,6 +2,11 @@
 
 🌐 [English version](../CHANGELOG.md) · **Русский**
 
+## v1.6.1 (2026-12-29) — Ребалансировка Трека 2 и Трека 3
+
+- Перераспределён материал между [Headscale.md](../Headscale.md) (`ru/Headscale.md`) и [ADVANCED.md](../ADVANCED.md) (`ru/ADVANCED.md`) с сохранением полной самодостаточности Треков 1 и 2:
+  - В `ADVANCED.md` / `ru/ADVANCED.md` перенесены сценарий Edge VPS, тюнинг `subnet-router` и site-to-site без SNAT, репликация Litestream в S3, устранение SPOF + отдельный `derper` (`derp.yaml`), границы масштабирования, мультитенантность/Ownscale и гайд перехода на `0.30.x`; в `Headscale.md` оставлены короткие ссылки.
+
 ## v1.6.0 (2026-12-29) — Подробные профили решений и общий глоссарий
 
 - Дополнены [ALTERNATIVES.md](../ALTERNATIVES.md) и [ru/ALTERNATIVES.md](ALTERNATIVES.md): подробный разбор 7 ключевых решений (`Tailscale + Headscale`, `NetBird`, `Nebula`, `ZeroTier`, `OpenZiti`, `Yggdrasil`, `EasyTier`) по позиционированию, функциям, плюсам и ограничениям.

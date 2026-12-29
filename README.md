@@ -33,8 +33,8 @@ Three self-contained progressive tracks: **Track 1 (Quickstart)** → **Track 2 
 | Document | Purpose |
 |---|---|
 | [QUICKSTART.md](QUICKSTART.md) | **Track 1** — 30–60 min baseline blueprint: 1 hub VPS + 1 endpoint + 1 office subnet router |
-| [Headscale.md](Headscale.md) | **Track 2** — Self-contained core production guide: DNS, OIDC, Edge VPS, branches, Headplane, security, backups, and troubleshooting |
-| [ADVANCED.md](ADVANCED.md) | **Track 3** — DevOps GitOps/`tests`, `cloud-init`/Ansible/Terraform, Kubernetes/`tsnet`, Prometheus/audit, HA, and 250–1,000+ scaling |
+| [Headscale.md](Headscale.md) | **Track 2** — Self-contained core production guide: DNS, OIDC, branches, Headplane, security, `age` backups, and troubleshooting |
+| [ADVANCED.md](ADVANCED.md) | **Track 3** — Edge VPS, non-SNAT site-to-site, GitOps/`tests`, IaC, K8s/`tsnet`, Prometheus/audit, Litestream/HA, multi-tenancy, 1,000+ scale & `0.30.x` |
 | [CASE_STUDIES.md](CASE_STUDIES.md) | Real-world production case studies (1,000+ nodes) and reusable `Headscale 0.29.x` scenario blueprints |
 | [ALTERNATIVES.md](ALTERNATIVES.md) | Concise comparison with open-source self-hosted alternatives (`NetBird`, `Nebula`, `ZeroTier`, `OpenZiti`, `Yggdrasil`, `EasyTier`, `tinc`) & case studies |
 | [GLOSSARY.md](GLOSSARY.md) | Repo-wide glossary of Tailscale, Headscale, NAT traversal, Zero-Trust, and mesh networking terms |

@@ -33,8 +33,8 @@
 | Документ | Назначение |
 |---|---|
 | [ru/QUICKSTART.md](ru/QUICKSTART.md) | **Трек 1** — краткий план базового контура (30–60 мин): 1 хаб VPS + 1 клиент + 1 subnet-router в офисную LAN |
-| [ru/Headscale.md](ru/Headscale.md) | **Трек 2** — самодостаточное основное руководство: DNS, OIDC, Edge VPS, филиалы, Headplane, ИБ, бэкапы и Troubleshooting |
-| [ru/ADVANCED.md](ru/ADVANCED.md) | **Трек 3** — DevOps GitOps/`tests`, `cloud-init`/Ansible/Terraform, Kubernetes/`tsnet`, Prometheus/аудит, HA и масштаб 250–1000+ узлов |
+| [ru/Headscale.md](ru/Headscale.md) | **Трек 2** — самодостаточное основное руководство: DNS, OIDC, филиалы, Headplane, ИБ, `age`-бэкапы и Troubleshooting |
+| [ru/ADVANCED.md](ru/ADVANCED.md) | **Трек 3** — Edge VPS, site-to-site без SNAT, GitOps/`tests`, IaC, K8s/`tsnet`, Prometheus/аудит, Litestream/HA, мультитенантность, масштаб 1000+ и `0.30.x` |
 | [ru/CASE_STUDIES.md](ru/CASE_STUDIES.md) | Реальные продакшен-кейсы (1000+ узлов) и типовые сценарии для `Headscale 0.29.x` |
 | [ru/ALTERNATIVES.md](ru/ALTERNATIVES.md) | Сравнение с open-source альтернативами (`NetBird`, `Nebula`, `ZeroTier`, `OpenZiti`, `Yggdrasil`, `EasyTier`, `tinc`) и кейсы внедрений |
 | [ru/GLOSSARY.md](ru/GLOSSARY.md) | Общий глоссарий терминов Tailscale, Headscale, обхода NAT, Zero-Trust и mesh-сетей |

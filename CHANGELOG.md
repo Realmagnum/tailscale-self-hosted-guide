@@ -2,6 +2,11 @@
 
 🌐 **English** · [Русская версия](ru/CHANGELOG.md)
 
+## v1.6.1 (2026-12-29) — Track 2 / Track 3 Rebalance
+
+- Rebalanced [Headscale.md](Headscale.md) (`ru/Headscale.md`) vs. [ADVANCED.md](ADVANCED.md) (`ru/ADVANCED.md`) while keeping Tracks 1 and 2 fully self-contained:
+  - Moved Edge VPS ingress, high-throughput/non-SNAT site-to-site `subnet-router` tuning, Litestream S3 replication, SPOF removal + standalone `derper` (`derp.yaml`), scaling limits, multi-tenancy/Ownscale, and the `0.30.x` upgrade guide into `ADVANCED.md` / `ru/ADVANCED.md`, replacing them with crisp cross-links in `Headscale.md` / `ru/Headscale.md`.
+
 ## v1.6.0 (2026-12-29) — Detailed Solution Profiles & Repo-Wide Glossary
 
 - Expanded [ALTERNATIVES.md](ALTERNATIVES.md) and [ru/ALTERNATIVES.md](ru/ALTERNATIVES.md) with detailed profiles (positioning, key features, pros, cons & limits) for 7 flagship self-hosted solutions (`Tailscale + Headscale`, `NetBird`, `Nebula`, `ZeroTier`, `OpenZiti`, `Yggdrasil`, `EasyTier`).

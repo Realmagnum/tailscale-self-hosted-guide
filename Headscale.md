@@ -23,11 +23,11 @@ Goal: connect servers across data centers, office subnets, and employee workstat
 |---|---|
 | Compact **All-in-One** on one VPS | [Section 2](#2-infrastructure-preparation) & [Section 5](#option-b-split-dns-via-adguard-home-scalable) |
 | **OIDC** & **Windows / macOS / Mobile** onboarding | [Section 4](#4-access-node-enrollment--grants-policy) |
-| **Edge VPS** public ingress behind CGNAT/NAT | [Section 5](#publishing-selected-services-to-the-internet-edge-vps-pattern) & [examples/edge-vps](examples/edge-vps/Caddyfile) |
+| **Edge VPS** public ingress behind CGNAT/NAT | [ADVANCED.md §2.1](ADVANCED.md#21-publishing-selected-services-to-the-internet-edge-vps-pattern) & [examples/edge-vps](examples/edge-vps/Caddyfile) |
 | **Proxmox LXC / Docker** subnet router & MTU/GRO | [Section 6](#6-branch-subnets-subnet-router--egress-exit-node) |
 | **Headplane 0.8.3** web UI | [Section 7](#7-web-management-ui-headplane--optional) & [examples/hub-traefik-headplane](examples/hub-traefik-headplane/) |
-| **Backups (`age`), Litestream S3, & DR restore** | [Section 9](#backups--disaster-recovery-dr) & [examples/backups](examples/backups/) |
-| **Headscale `0.30.x`** upgrade & E2E rehearsal | [Section 9](#future-upgrade-notes-headscale-030x-from-v0300-beta1) & [examples/e2e-upgrade-test](examples/e2e-upgrade-test/) |
+| **Backups (`age`), Litestream S3, & DR restore** | [Section 9](#backups--disaster-recovery-dr) & [ADVANCED.md §4.1](ADVANCED.md#41-continuous-sqlite-replication-litestream--s3--control-plane-ha) |
+| **Headscale `0.30.x`** upgrade & E2E rehearsal | [ADVANCED.md §5](ADVANCED.md#5-future-upgrade-guide-headscale-030x--e2e-rehearsal) & [examples/e2e-upgrade-test](examples/e2e-upgrade-test/) |
 | **4-layer isolation & Troubleshooting** | [Section 10](#10-acceptance--troubleshooting) |
 | **Production case studies & CI/CD, Egress, IoT scenarios** | [CASE_STUDIES.md](CASE_STUDIES.md) |
 | **Track 3: GitOps, IaC, K8s, `tsnet`, Prometheus, HA & 1,000+ scale** | [ADVANCED.md](ADVANCED.md) |
@@ -96,15 +96,7 @@ Separate zones from day one so an internal DNS outage never breaks the control p
 2. **Services & Branches:** publish services on `intra.example.com`, connect office subnets via subnet routers, optionally add Headplane and exit nodes.
 3. **Operations:** automated backups, data-plane monitoring, eliminating single points of failure (SPOFs).
 
-### Multi-Tenancy, Users (Namespaces), and Ownscale
-
-- **One Headscale instance = one tailnet:** By design (see Headscale FAQ), a single Headscale instance manages one tailnet: one shared `100.64.0.0/10` IP space, one MagicDNS `base_domain`, one policy file (`acl.hujson`), and one database.
-- **Users (formerly *Namespaces*, "multi-user" mode) ≠ true multi-tenancy:** Earlier Headscale releases called this entity **Namespaces**; in `0.29.x` it is named **Users** (`headscale users create`). Creating multiple users (`team-a`, `team-b`, `infra`) separates devices logically **inside one tailnet** and lets you isolate traffic between them via `grants` in `acl.hujson`. It is **not full multi-tenancy**: all users still share the same IP range, MagicDNS suffix, DNS settings, DERP map, and a single policy file, with no per-tenant admin console or separate database.
-- **Options when true multi-tenancy is required (isolated tailnets for independent teams or clients):**
-  - **Separate Headscale instances:** run one Headscale container + SQLite DB + subdomain (`hs-client-a.example.com`, `hs-client-b.example.com`) per tenant behind a shared Caddy/Traefik reverse proxy. Gives full control over `config.yaml`, embedded DERP, and Headscale API/Headplane.
-  - **[Ownscale](https://ownscale.net/) (`BSD-3-Clause`, early `v0.1.x`):** an open-source self-hosted coordination server and web console built on top of Headscale specifically to host **multiple isolated organizations (tailnets) on one server**.
-    - *How it works:* runs as two containers (`Caddy` + single `Ownscale` process), serving a web console (`console.<BASE_DOMAIN>`) with SSO/passkeys, **one isolated Headscale instance and SQLite DB per organization** (`<org>.<BASE_DOMAIN>`), built-in HTTP funnels (`<subdomain>-<org>.<CONTENT_DOMAIN>`), and continuous SQLite replication to S3/Azure/FTP.
-    - *Current limitations (`v0.1.16`, Dec 2026):* no embedded DERP server (uses Tailscale DERPs, `ownscale.net`, or your own standalone `derper`); no direct `config.yaml` or Headscale API keys (managed via console / `osa headscale`, no `override_local_dns` toggle, fixed IP ranges and 180-day key expiry); `linux/amd64` images only; RBAC roles (`network_admin`, `it_admin`, `auditor`) currently match `member`; no automatic import from an existing Headscale instance (nodes re-enroll, policy is pasted manually); one organization per account; changing DNS/auth settings restarts that organization's Headscale instance.
+> **Multi-tenancy note:** one Headscale instance manages one tailnet (`Users` only segment devices inside that tailnet). For isolated per-tenant instances or Ownscale, see [ADVANCED.md §4.4](ADVANCED.md#44-multi-tenancy-users-namespaces-and-ownscale).
 
 ---
 
@@ -573,58 +565,7 @@ Best when you have many services, need CNAMEs/wildcards, or already run corporat
 > - On Linux clients using corporate DNS, enable `sudo tailscale set --accept-dns=true`.
 > - Never point split-DNS at the apex domain `example.com` if `hs.example.com` lives under it: if `dns-01` goes down, clients cannot reconnect to the hub.
 
-### Publishing Selected Services to the Internet (Edge VPS Pattern)
-
-When self-hosted apps (`n8n`, `Nextcloud`, `Vaultwarden`, client portals) run behind CGNAT or an office NAT, you can publish only selected HTTPS endpoints via a small public **Edge VPS** (`tag:edge`) without opening any inbound ports on the office/homelab router or exposing its origin IP:
-
-```text
-Internet (HTTPS :443) ──► Edge VPS (Caddy, tag:edge) ══ WireGuard tailnet ══► Backend (tag:srv, 100.64.0.2:5678)
-                            │                                                     (behind CGNAT/NAT,
-                            └─ /admin/*, /webhook/* restricted to 100.64.0.0/10    zero inbound ports)
-```
-
-1. **Hub separation vs. co-location:** prefer a dedicated `edge-proxy` VPS separate from the Headscale hub. If co-located on the hub (all-in-one), **always** join the VPS with `--accept-dns=false` (omitting it causes a DNS loop on the hub) and never advertise routes or `exit-node` from it. Run Caddy on the host or with `network_mode: host` so it can reach `tailscale0` (`100.64.x.x`) directly.
-2. **Least-privilege `grants` policy (`acl.hujson`):** grant `tag:edge` access **only** to the exact published app ports on `tag:srv` (never `tcp:22` or `*`). If the public VPS is compromised, the attacker cannot SSH into internal servers or reach other LAN/tailnet nodes:
-   ```jsonc
-   {
-     "tagOwners": {
-       "tag:edge": ["infra@"],
-       "tag:srv": ["infra@"]
-     },
-     "grants": [
-       // Edge VPS reaches ONLY published app ports — never SSH (22) or LAN subnets
-       {
-         "src": ["tag:edge"],
-         "dst": ["tag:srv"],
-         "ip": ["tcp:5678", "tcp:8080"]
-       }
-     ]
-   }
-   ```
-3. **Caddy config with tailnet-only path guard (`/etc/caddy/Caddyfile`):**
-   ```caddyfile
-   app.example.com {
-       header {
-           Strict-Transport-Security "max-age=31536000; includeSubDomains"
-           X-Content-Type-Options "nosniff"
-           Referrer-Policy "strict-origin-when-cross-origin"
-           -Server
-       }
-
-       @tailnetOnly {
-           path /admin/* /webhook/*
-           not remote_ip 100.64.0.0/10
-       }
-       respond @tailnetOnly 403
-
-       reverse_proxy 100.64.0.2:5678
-   }
-   ```
-4. **Operational rules:**
-   - Keep public service hostnames (`app.example.com`) separate from `ts.example.com` and internal-only `intra.example.com`.
-   - Bind backend services on `tag:srv` to `100.64.0.2` (not `0.0.0.0`) when the local LAN is untrusted, and configure the app to trust `X-Forwarded-For` only from the edge VPS Tailscale IP.
-   - `not remote_ip 100.64.0.0/10` works only when Caddy receives traffic directly (no CDN proxy in front) or after configuring `trusted_proxies` in Caddy.
-   - **Admin access trap:** opening `https://app.example.com/admin/` over public DNS sends traffic through the internet, so Caddy sees your ISP IP and returns `403` even with Tailscale connected. To reach `@tailnetOnly` paths, either override `app.example.com → <edge-tailscale-ip>` in internal split-DNS or expose admin paths on `app.intra.example.com`. Ready-to-use template: [examples/edge-vps/Caddyfile](examples/edge-vps/Caddyfile).
+> **Publishing selected services to the internet (Edge VPS):** to expose specific apps behind CGNAT/NAT via a public Caddy Edge VPS (`tag:edge`), see [ADVANCED.md §2.1](ADVANCED.md#21-publishing-selected-services-to-the-internet-edge-vps-pattern) and [examples/edge-vps/Caddyfile](examples/edge-vps/Caddyfile).
 
 ---
 
@@ -655,18 +596,9 @@ For printers, NAS devices, or legacy servers that cannot run Tailscale, deploy o
 
 By default, the gateway performs SNAT: LAN devices see traffic coming from the gateway's LAN IP. For bidirectional site-to-site routing without SNAT, configure reciprocal routes and disable SNAT (`--snat-subnet-routes=false`).
 
-**Linux `subnet-router` performance & pitfalls:**
-- **UDP GRO forwarding (Linux kernel ≥ 6.2):** on high-throughput gateways, enable UDP coalescing on the physical NIC (never on `tailscale0`) with `rx-gro-list off` to prevent silent packet drops across the TUN boundary:
-  ```bash
-  NETDEV=$(ip -o route show default | awk '{print $5}' | head -n1)
-  sudo ethtool -K "$NETDEV" rx-udp-gro-forwarding on rx-gro-list off
-  ```
-  `ethtool` settings reset on reboot and `networkd-dispatcher` is often missing on minimal OS/LXCs — persist via a `systemd` unit `/etc/systemd/system/tailscale-ethtool.service` (`Type=oneshot`, `After=network-online.target`; template: [examples/systemd/tailscale-ethtool.service](examples/systemd/tailscale-ethtool.service)).
-- **MTU / PMTUD in site-to-site:** `tailscale0` uses MTU `1280` vs. LAN `1500`. If an intermediate firewall drops ICMP `Fragmentation Needed`, small packets work while HTTPS/SSH stall. Enable TCP MSS clamping and persist it (`iptables-persistent` / `netfilter-persistent save`, or `nftables` `tcp flags syn tcp option maxseg size set rt mtu`):
-  ```bash
-  sudo iptables -t mangle -A FORWARD -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu
-  ```
-- **Asymmetric routing without SNAT (`--snat-subnet-routes=false`):** add static routes on the office's primary router for `100.64.0.0/10` and remote LANs pointing to the subnet router's LAN IP. On multi-homed Linux gateways, set loose RPF (`net.ipv4.conf.all.rp_filter = 2`) so return packets are not dropped.
+> **High-throughput & non-SNAT site-to-site:** for `ethtool` UDP GRO forwarding, TCP MSS clamping, `--snat-subnet-routes=false` (`rp_filter=2`), and HA `subnet-router` pairs, see [ADVANCED.md §2.2](ADVANCED.md#22-high-throughput--non-snat-site-to-site-subnet-routers).
+
+**Linux `subnet-router` pitfalls:**
 - **Dedicated clean LXC/VM (avoid Docker hosts and hypervisors):** Docker sets the `FORWARD` chain policy to `DROP` (blocking `tailscale0 ↔ LAN` transit unless explicitly opened in `DOCKER-USER`) and mixes legacy `iptables` with distro `nftables`. If netfilter backends conflict, set `TS_DEBUG_FIREWALL_MODE=auto|iptables|nftables` in `/etc/default/tailscaled`. Isolating the gateway in its own minimal LXC/VM avoids firewall conflicts, prevents app/Docker restarts from severing LAN access, and simplifies hypervisor migration.
 - **Host firewalls (`ufw` / `firewalld`):** even with `net.ipv4.ip_forward=1`, `ufw` blocks transit when `DEFAULT_FORWARD_POLICY="DROP"` in `/etc/default/ufw`, and `firewalld` needs `firewall-cmd --permanent --add-masquerade`.
 - **Unprivileged Proxmox LXC (Tailscale KB1130):** pass through `/dev/net/tun` in `/etc/pve/lxc/<CTID>.conf` (`lxc.cgroup2.devices.allow: c 10:200 rwm` and `lxc.mount.entry: /dev/net/tun dev/net/tun none bind,create=file`, or `pct set <CTID> --dev0 /dev/net/tun --features nesting=1`). Never use `--tun=userspace-networking` for a subnet router — it cannot manage kernel routing cleanly and cuts throughput.
@@ -674,7 +606,6 @@ By default, the gateway performs SNAT: LAN devices see traffic coming from the g
 - **`ts-forward` / `ts-input` trap on tailnet-enrolled LAN hosts:** if a Linux/Docker host in the LAN also runs its own Tailscale client, reaching its LAN IP through the subnet router fails because return packets to `100.64.0.0/10` enter `tailscale0` and are dropped by `ts-forward` (and `ts-input` drops `100.64.0.0/10` sources arriving on non-`tailscale0` interfaces when `netfilter-mode=on`). Connect to tailnet-enrolled hosts via their Tailscale IP (`100.64.x.x`) directly; use the subnet router for devices without Tailscale.
 - **Persist `ip_forward=1` & `--stateful-filtering`:** if `net.ipv4.ip_forward=0` on the LXC/router, LAN traffic and split-DNS targeting a LAN resolver fail silently even when the route is approved (rebooting the LXC does not fix it — persist in `/etc/sysctl.d/99-tailscale-forward.conf`). Keep `--stateful-filtering=false` (default) unless intentionally dropping unsolicited inbound tailnet flows.
 
-For high availability, deploy a second gateway in the same branch advertising `10.42.0.0/24` (with `--accept-routes=false` on both gateways). Headscale 0.29.9's built-in HA probing (`node.routes.ha`, 10s interval, 5s timeout) fails over automatically.
 
 ### Internet Egress (Exit Node)
 
@@ -803,36 +734,7 @@ Run [headscale-audit.sh](skills/headscale-ops/scripts/headscale-audit.sh) on the
   ```
   Keep Windows and macOS workstations within one minor version of `stable`.
 
-### Future Upgrade Notes: Headscale 0.30.x (from `v0.30.0-beta.1`)
-
-`v0.30.0-beta.1` is a pre-release; upgrade production to `0.30.x` only after the stable release ships and Web UI (Headplane) + script compatibility is confirmed.
-
-**Before upgrading:**
-1. Upgrade to the latest `0.29.x` — direct upgrade to `0.30` is supported only from `0.29.x`.
-2. Back up the database: the migration is irreversible (key tables merge into `credentials` and are dropped; rollback requires restoring the `0.29.9` DB and image).
-3. Upgrade all Tailscale clients to at least `v1.86.0`.
-4. Ensure all nodes hold addresses inside `100.64.0.0/10` and `fd7a:115c:a1e0::/48` (run `headscale nodes backfillips` on `0.29` if you ever changed `prefixes` — the command is removed in `0.30`).
-5. Pre-validate your config with the `0.30` binary without stopping the server: `headscale check all /etc/headscale/config.yaml`. `0.30` enforces strict typed config — unknown or removed keys halt startup.
-6. Rehearse the upgrade in a disposable Docker Compose sandbox: start `0.29.9` with two test Tailscale containers, snapshot `users`/`nodes`/`machine_key`/`node_key`/IPs, switch to the target `0.30.x` image, and verify nodes stay `online`, keys/IPs match, and `tailscale ping` + `ping` succeed (ready-to-run harness: [examples/e2e-upgrade-test](examples/e2e-upgrade-test/)).
-
-**Key breaking changes:**
-- **Complete CLI rewrite with no deprecation period:** `--identifier`, `--name`, `--prefix`, `--auth-id`, `-f` are removed; `--expiration` becomes `--expiry`. The CLI refuses to talk to a server of a different major/minor version, and `-o json` fields are renamed.
-
-| `0.29.x` | `0.30.x` |
-|---|---|
-| `headscale configtest` | `headscale check all` |
-| `headscale policy check -f acl.hujson` | `headscale check policy acl.hujson` |
-| `headscale health` *(incl. Docker healthcheck)* | `headscale debug health` |
-| `headscale preauthkeys create -u 1` | `headscale auth keys create <user>` |
-| `headscale apikeys create` | `headscale api keys create` |
-| `headscale nodes list-routes` | `headscale nodes routes list` |
-| `headscale nodes approve-routes -i 4 -r ...` | `headscale nodes routes set 4 ...` |
-
-- **API & gRPC:** gRPC is removed; `/api/v1` is deprecated (removed in `0.33`); compatible Tailscale API (`/api/v2`) and OAuth clients are added.
-- **Policies & routes:** `grants.ip` accepts one port or range per entry (`"tcp:80", "tcp:443"` instead of `"tcp:80,443"`); tags in auth keys must exist in `tagOwners` at registration; `exit-node` requires **both** `0.0.0.0/0` and `::/0` approved.
-- **Keys:** use every needed existing key at least once on `0.30`/`0.31` (rehashes bcrypt to SHA-256), and reissue legacy keys (`prefix.secret`, `hskey-auth-legacy-*`) before `0.32`.
-
-**What is new in `0.30.x`:** built-in ACME DNS-01 for `tailscale cert` / `tailscale serve`, `node.device_approval`, remote client updates (`headscale nodes update-client`), `/ready` readiness probe (`503` during start/stop), and TLS certificate reload on `SIGHUP`.
+> **Upgrading to `0.30.x`:** `0.30.x` rewrites the CLI, removes gRPC, and runs an irreversible DB migration—do not auto-bump into `0.30.x`. Full upgrade guide and E2E rehearsal: [ADVANCED.md §5](ADVANCED.md#5-future-upgrade-guide-headscale-030x--e2e-rehearsal).
 
 ### Backups & Disaster Recovery (DR)
 
@@ -870,71 +772,19 @@ Run nightly via a `systemd` timer or `cron`, ship encrypted archives off-host, a
 4. Enforce permissions (`chmod 700 /opt/headscale/data && chmod 600 /opt/headscale/data/*.key`) and validate (`docker compose run --rm headscale configtest`).
 5. Start Headscale (`docker compose up -d`) and verify `curl -fsS https://hs.example.com/health`.
 
-**Continuous SQLite replication (Litestream → S3):** when you need RPO in seconds/minutes instead of nightly snapshots (or run on ephemeral/PaaS platforms), attach **Litestream** to stream SQLite WAL continuously to 1–2 S3-compatible buckets:
+> **Continuous replication (Litestream → S3):** for seconds/minutes RPO via WAL streaming, see [ADVANCED.md §4.1](ADVANCED.md#41-continuous-sqlite-replication-litestream--s3--control-plane-ha) and [examples/backups/litestream.yml](examples/backups/litestream.yml).
 
-```yaml
-dbs:
-  - path: /opt/headscale/data/db.sqlite
-    replicas:
-      - name: s3-primary
-        type: s3
-        bucket: headscale-backups
-        path: headscale
-        endpoint: https://s3.example.com
-        region: us-east-1
-        snapshot-interval: 1h
-        retention: 24h
+### Monitoring
+
+`/health` only checks the API. Run a periodic data-plane canary over the real tunnel:
+
+```bash
+tailscale ping --tsmp -c 1 --timeout 4s <peer-ip>
 ```
 
-Litestream replicates only `db.sqlite` — back up `config.yaml`, `acl.hujson`, `noise_private.key`, and `derp_server_private.key` separately (encrypted with `age` or in a secrets manager).
+Alert via Telegram/ntfy after 2+ consecutive failures. Without Prometheus (`:9090/metrics`), complement the canary with [headscale-node-probe.py](skills/headscale-ops/scripts/headscale-node-probe.py) on a 5-minute `systemd` timer (`last_seen` alerts for `tag:srv` nodes).
 
-### Monitoring, SPOF Removal & Scaling Limits
-
-1. **Monitor data plane, not just control plane:** `/health` only checks the API. Run a periodic canary over the real tunnel:
-   ```bash
-   tailscale ping --tsmp -c 1 --timeout 4s <peer-ip>
-   ```
-   Alert via Telegram/ntfy after 2+ consecutive failures. If you do not run Prometheus (`:9090/metrics`), complement the canary with [headscale-node-probe.py](skills/headscale-ops/scripts/headscale-node-probe.py) on a 5-minute `systemd` timer to check `last_seen` for `tag:srv` nodes via `headscale nodes list --output json` and alert on `ntfy`/webhook *(note: `-o json` field names change in `0.30.x`)*.
-2. **Eliminate SPOFs in order:**
-   - Second `dns-02` node in another location, both IPs in `dns.nameservers.split`.
-   - Second `subnet-router` in critical branches.
-   - Standalone `derper` in another region (`derp.paths`) or fallback public DERPs in `derp.urls`.
-
-**Standalone multi-region `derper` map (`/etc/headscale/derp.yaml`):** custom regions must use IDs `900–999`:
-
-```yaml
-regions:
-  900:
-    regionid: 900
-    regioncode: east
-    regionname: "Relay East"
-    nodes:
-      - name: 900a
-        regionid: 900
-        hostname: derp-east.example.com
-        ipv4: 203.0.113.20
-        canport80: true
-        stunport: 3478
-        derpport: 443
-  901:
-    regionid: 901
-    regioncode: west
-    regionname: "Relay West"
-    nodes:
-      - name: 901a
-        regionid: 901
-        hostname: derp-west.example.com
-        ipv4: 203.0.113.21
-        canport80: true
-        stunport: 3478
-        derpport: 443
-```
-
-Run `derper` with `-verify-client-url=https://hs.example.com/verify`. Set `-verify-client-url-fail-open=false` for strict security (deny relaying if Headscale is down) or `true` to keep relaying during temporary control-plane outages.
-
-**Scaling limits & outage behavior:**
-- Headscale recalculates `netmap` on CPU on every topology change (SQLite WAL is not the bottleneck). One hub easily handles hundreds of static servers, while `~80+` frequently roaming laptops/phones noticeably increase hub CPU usage.
-- During a Headscale outage, existing P2P tunnels stay up, but restarted nodes cannot fetch `netmap` or keys. To avoid the **bootstrapping paradox** (a node cannot resolve `hs.example.com` before VPN is up), never route `hs.example.com` through internal split-DNS and keep a fallback `/etc/hosts` entry for `hs.example.com` on critical servers.
+> **SPOF removal, standalone DERP & scaling:** for secondary DNS/routers, standalone multi-region `derper` (`derp.yaml`), bootstrapping paradox prevention, and 250–1,000+ node sharding, see [ADVANCED.md §4.2–4.3](ADVANCED.md#42-spof-removal--standalone-multi-region-derp-derpyaml).
 
 ---
 
