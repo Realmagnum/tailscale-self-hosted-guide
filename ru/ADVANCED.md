@@ -179,8 +179,34 @@ Headscale отдаёт метрики на `metrics_listen_addr` (`:9090/metrics
 
 ### 3.3 Границы Headscale и компенсирующие меры (`0.29.9`)
 
-- **Нет `Tailnet Lock`:** компрометация Headscale даёт контроль над `netmap` и ключами. Компенсируйте харденингом хаба, MFA на SSH/IdP и независимыми ключами OpenSSH `ed25519` / SSH CA.
+- **Нет `Tailnet Lock`:** компрометация Headscale даёт контроль над `netmap` и ключами. Компенсируйте харденингом хаба, MFA на SSH/IdP и независимыми ключами OpenSSH (ECDSA P-384 / существующие Ed25519 / SSH CA) с гибридным PQ KEX.
 - **Нет `postures`, `srcPosture` и `ipsets`** (`docs/ref/policy.md` в `v0.29.9`): проверяйте состояние устройств (шифрование диска, EDR) через Conditional Access на стороне IdP (Entra ID / Okta / Keycloak + MDM) и короткий `node.expiry` / `oidc.expiry`.
+
+### 3.4 Харденинг OpenSSH и постквантовая крипто-агильность
+
+- **Зачем это внутри tailnet на Headscale:** классический WireGuard (`Noise_IK` поверх X25519) сам по себе не даёт постквантового обмена ключами, а в Headscale `0.29.x` нет `Tailnet Lock` и раздачи PQ PSK. OpenSSH с гибридным PQ KEX защищает записанный трафик админ-сессий от атак *harvest now, decrypt later* (HNDL), а независимые ключи хостов/пользователей или SSH CA защищают от компрометации control plane.
+- **Проверенный статус upstream (декабрь 2026):**
+  - Коммит OpenSSH [`5b63da2`](https://github.com/openssh/openssh-portable/commit/5b63da24d393ec5f08ec4371e09b692fc86587a8) (2026-12-03, dev-ветка): меняет тип ключа `ssh-keygen` по умолчанию с Ed25519 на ECDSA P-384 (~192 бита классической стойкости; не является PQ). Доказательств взлома Ed25519 нет — не отзывайте существующие ключи Ed25519 массово только из-за этого коммита.
+  - Upstream OpenSSH `10.6p2` (stable): поддерживает гибридную PQ-подпись `ssh-mldsa44-ed25519` (включая CA).
+  - Коммит OpenSSH [`fc6f265`](https://github.com/openssh/openssh-portable/commit/fc6f265302adcbf88c5b4273e9cc9f4e5f81ab94) (2026-12-05, dev-ветка): добавляет `ssh-mldsa87-p384` / `ssh-mldsa87-p384-cert` (не включено по умолчанию; запрещено ставить master/nightly-сборки OpenSSH в продакшен).
+
+| Профиль | KEX | Подпись хоста и пользователя | Целевой статус |
+|---|---|---|---|
+| `P0` | Классический | Классическая | Только документированное временное исключение |
+| `P1` | Гибридный PQ (`mlkem768x25519-sha256`, fallback `sntrup761x25519-sha512@openssh.com`) | Классическая (`ssh-keygen -t ecdsa -b 384 -a 100` для новых ключей; существующие Ed25519 сохраняются) | Немедленная базовая цель |
+| `P2` | Гибридный PQ | `ssh-mldsa44-ed25519` | После проверки стабильных пакетов с обеих сторон, CA и библиотек Go/Python/Node |
+| `P3` | Гибридный PQ | `ssh-mldsa87-p384` | Будущая цель после зрелого стабильного релиза |
+
+- **Read-only аудит и безопасное применение:**
+  1. Инвентаризация локальных возможностей и эффективной конфигурации сервера (`ssh -V`, `ssh -Q kex`, `ssh -Q sig`, `sshd -t`, `sshd -T`, а для `Match`-блоков — `sshd -T -C user=...,host=...,addr=...`).
+  2. Проверка согласованных алгоритмов без мультиплексирования в отдельной сессии:
+     ```bash
+     ssh -vv -o BatchMode=yes -o StrictHostKeyChecking=yes \
+       -o ControlMaster=no -o ControlPath=none -o ConnectTimeout=10 user@host true
+     ```
+  3. Держите открытыми out-of-band консоль и живую сессию, делайте бэкап конфигов до правок, не используйте `StrictHostKeyChecking=no` / `UserKnownHostsFile=/dev/null`, не удаляйте старые ключи до проверки новых в независимой сессии, не делайте автоматический downgrade алгоритмов при ошибке и распространяйте аудит крипто-агильности на TLS/Caddy, `age`-бэкапы и внутренние CA.
+
+> *Атрибуция:* процесс аудита SSH/PQC по уровням P0–P3 и правила для агентов адаптированы для Headscale + Tailscale из *AI Agent SSH Security Standard v1.2* (2026-12-07), автор Mikhail Malyshev ([@tsingular](https://t.me/tsingular)), лицензия [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ---
 

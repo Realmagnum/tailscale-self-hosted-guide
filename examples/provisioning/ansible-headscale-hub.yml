@@ -18,6 +18,8 @@
     headscale_base_domain: "ts.example.com"
     headscale_public_ipv4: "203.0.113.10"
     headscale_ssh_port: 22
+    # Restrict SSH to trusted management CIDRs in production, e.g. ["203.0.113.50/32"]
+    headscale_ssh_allowed_cidrs: []
     headscale_bridge_subnet: "172.28.0.0/24"
     headscale_age_pubkey: ""
     headscale_backup_retention_days: 14
@@ -100,16 +102,30 @@
           APT::Periodic::Update-Package-Lists "1";
           APT::Periodic::Unattended-Upgrade "1";
 
-    - name: Allow required UFW ports
+    - name: Allow required public Headscale UFW ports
       ansible.builtin.command:
         cmd: "ufw allow {{ item }}"
       loop:
-        - "{{ headscale_ssh_port }}/tcp"
         - "80/tcp"
         - "443/tcp"
         - "3478/udp"
       register: ufw_allow
       changed_when: "'Skipping' not in ufw_allow.stdout"
+
+    - name: Allow SSH from trusted management CIDRs
+      ansible.builtin.command:
+        cmd: "ufw allow from {{ item }} to any port {{ headscale_ssh_port }} proto tcp"
+      loop: "{{ headscale_ssh_allowed_cidrs }}"
+      when: headscale_ssh_allowed_cidrs | length > 0
+      register: ufw_allow_ssh_cidr
+      changed_when: "'Skipping' not in ufw_allow_ssh_cidr.stdout"
+
+    - name: Allow SSH from any address when no management CIDRs are set
+      ansible.builtin.command:
+        cmd: "ufw allow {{ headscale_ssh_port }}/tcp"
+      when: headscale_ssh_allowed_cidrs | length == 0
+      register: ufw_allow_ssh_any
+      changed_when: "'Skipping' not in ufw_allow_ssh_any.stdout"
 
     - name: Set UFW default incoming policy
       ansible.builtin.command:

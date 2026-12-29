@@ -697,7 +697,7 @@ Headplane (`0.8.3`) provides a web console for nodes, keys, and routes.
 
 1. **Default-deny from day one:** without a policy file, Headscale allows all traffic. Start with `{"grants":[]}` and open access strictly by `source → destination → port`.
 2. **Minimal port exposure:** only `443/tcp`, `3478/udp`, and (for HTTP-01) `80/tcp` face the internet. Keep `8080`, `9090`, `50443`, `3000`, and `53` closed externally on both IPv4 and IPv6.
-3. **Avoid built-in Tailscale SSH unless required:** major 2026 CVEs targeted built-in SSH (`TS-2026-009`, fixed in `1.98.9`; `TS-2026-014..017` "Tailworm", fixed in `1.104.4`). Use standard OpenSSH over tailnet with `ed25519` keys and restrict `22/tcp` in `acl.hujson`.
+3. **Avoid built-in Tailscale SSH unless required:** major 2026 CVEs targeted built-in SSH (`TS-2026-009`, fixed in `1.98.9`; `TS-2026-014..017` "Tailworm", fixed in `1.104.4`). Use standard OpenSSH over tailnet with `22/tcp` restricted in `acl.hujson`: prefer **ECDSA P-384** for newly generated managed keys where compatible (or SSH CA; existing `ed25519` keys remain valid and do not require emergency revocation) and verify hybrid post-quantum KEX (`mlkem768x25519-sha256` or `sntrup761x25519-sha512@openssh.com` via `sshd -T` / `ssh -Q kex`). See [ADVANCED.md](ADVANCED.md#34-openssh-hardening--post-quantum-crypto-agility) for the P0–P3 migration workflow.
 4. **DERP protection:** keep `verify_clients: true` so outsiders cannot abuse your relay.
 5. **Key lifecycle:**
    - Use single-use pre-auth keys with short TTLs (`1h`–`24h`); never commit them to Git or images.
@@ -706,7 +706,7 @@ Headplane (`0.8.3`) provides a web console for nodes, keys, and routes.
 6. **Real client IPs in logs:** configure `trusted_proxies` in `config.yaml`, otherwise logs only show your reverse proxy's IP.
 7. **Application-level auth:** tailnet membership does not replace authentication inside apps (`wiki`, databases, admin panels).
 8. **Offboarding & lost devices:** immediately expire the node (`hs nodes expire --identifier <ID>`), disable IdP/OIDC access, and revoke active app sessions.
-9. **Hub & Edge VPS baseline hardening:** before setting `PasswordAuthentication no` and `PermitRootLogin prohibit-password`, verify `authorized_keys` is non-empty and test a second SSH session; enable `fail2ban` with incremental bans (`bantime.increment = true`); cap `systemd-journald` (`/etc/systemd/journald.conf.d/size.conf`: `SystemMaxUse=500M`, `MaxRetentionSec=1month`) so logs do not fill small VPS disks and break SQLite; on VPS hosts inside the tailnet, allow `ufw allow in on tailscale0`.
+9. **Hub & Edge VPS baseline hardening:** before setting `PasswordAuthentication no` and `PermitRootLogin prohibit-password`, verify `authorized_keys` is non-empty and test a second SSH session; restrict public SSH (`22/tcp`) to trusted management CIDRs (or tailnet-only once verified with out-of-band console recovery) via cloud firewall and/or UFW; enable `fail2ban` with incremental bans (`bantime.increment = true`); cap `systemd-journald` (`/etc/systemd/journald.conf.d/size.conf`: `SystemMaxUse=500M`, `MaxRetentionSec=1month`) so logs do not fill small VPS disks and break SQLite; on VPS hosts inside the tailnet, allow `ufw allow in on tailscale0`.
 
 ### Security Gate Checklist
 

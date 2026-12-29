@@ -2,6 +2,13 @@
 
 🌐 **English** · [Русская версия](ru/CHANGELOG.md)
 
+## v1.6.3 (2026-12-29) — OpenSSH Post-Quantum Crypto-Agility & Agent SSH Guardrails
+
+- Added OpenSSH hardening and post-quantum crypto-agility guide (`P0`–`P3` profiles, hybrid PQ KEX, ECDSA P-384 / `ssh-mldsa44-ed25519` / `ssh-mldsa87-p384` upstream status, CC BY 4.0 attribution) in [ADVANCED.md](ADVANCED.md#34-openssh-hardening--post-quantum-crypto-agility) and [ru/ADVANCED.md](ru/ADVANCED.md#34-харденинг-openssh-и-постквантовая-крипто-агильность), plus concise Track 2 updates in [Headscale.md](Headscale.md) and [ru/Headscale.md](ru/Headscale.md).
+- Added AI-agent SSH & trust-boundary guardrails in [AGENTS.md](AGENTS.md) and [ru/AGENTS.md](ru/AGENTS.md).
+- Added Hybrid PQ KEX, Hybrid PQ Signatures, and Crypto-Agility / HNDL entries to [GLOSSARY.md](GLOSSARY.md) and [ru/GLOSSARY.md](ru/GLOSSARY.md).
+- Added `headscale_ssh_allowed_cidrs` management-network SSH restriction to [examples/provisioning/ansible-headscale-hub.yml](examples/provisioning/ansible-headscale-hub.yml).
+
 ## v1.6.2 (2026-12-29) — Hub Ansible Playbook, `ansible-lint` CI & Automation Scope
 
 - Added provider-agnostic hub provisioning playbook [examples/provisioning/ansible-headscale-hub.yml](examples/provisioning/ansible-headscale-hub.yml) (Docker Engine, Host Caddy, UFW, `fail2ban`, `systemd-journald` cap, `unattended-upgrades`, Headscale `0.29.9` `configtest`, and scheduled `age` backups).

@@ -2,6 +2,13 @@
 
 🌐 [English version](../CHANGELOG.md) · **Русский**
 
+## v1.6.3 (2026-12-29) — Постквантовая крипто-агильность OpenSSH и правила SSH для AI-агентов
+
+- Добавлен раздел по харденингу OpenSSH и постквантовой крипто-агильности (профили `P0`–`P3`, гибридный PQ KEX, статус ECDSA P-384 / `ssh-mldsa44-ed25519` / `ssh-mldsa87-p384` в upstream, атрибуция CC BY 4.0) в [ADVANCED.md](../ADVANCED.md#34-openssh-hardening--post-quantum-crypto-agility) и [ru/ADVANCED.md](ADVANCED.md#34-харденинг-openssh-и-постквантовая-крипто-агильность), а также обновлены [Headscale.md](../Headscale.md) и [ru/Headscale.md](Headscale.md).
+- Добавлены правила безопасности SSH и границ доверия для AI-агентов в [AGENTS.md](../AGENTS.md) и [ru/AGENTS.md](AGENTS.md).
+- Добавлены термины по гибридному PQ KEX, гибридным PQ-подписям и крипто-агильности / HNDL в [GLOSSARY.md](../GLOSSARY.md) и [ru/GLOSSARY.md](GLOSSARY.md).
+- Добавлена переменная `headscale_ssh_allowed_cidrs` для ограничения SSH management-подсетями в [examples/provisioning/ansible-headscale-hub.yml](../examples/provisioning/ansible-headscale-hub.yml).
+
 ## v1.6.2 (2026-12-29) — Ansible-плейбук для хаба, `ansible-lint` в CI и границы автоматизации
 
 - Добавлен провайдер-независимый Ansible-плейбук для развёртывания защищённого хаба Headscale `0.29.9` на Ubuntu/Debian VPS: [examples/provisioning/ansible-headscale-hub.yml](../examples/provisioning/ansible-headscale-hub.yml) (Docker Engine, Caddy на хосте, UFW, `fail2ban`, лимит `systemd-journald`, `unattended-upgrades`, `configtest` и регулярные `age`-бэкапы).

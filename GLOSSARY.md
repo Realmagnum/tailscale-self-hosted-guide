@@ -77,6 +77,9 @@ Quick reference for networking, Zero-Trust, and operational terms used across [Q
 - **Tailnet Lock:** Cryptographic signing of node keys so even a compromised control plane cannot inject rogue nodes (available in Tailscale SaaS, not in Headscale).
 - **Dark Services (OpenZiti) & Edge VPS Ingress (`@tailnetOnly`):** Services with zero public listening ports (**Dark Services**) or public Caddy proxies restricting `/admin/*` to `100.64.0.0/10`.
 - **`trusted_proxies`:** Reverse-proxy CIDRs trusted by Headscale to read `X-Real-IP` / `True-Client-IP` headers for accurate client IP logging.
+- **Hybrid PQ KEX (`mlkem768x25519-sha256`, `sntrup761x25519-sha512`):** Combines classical X25519 with a post-quantum KEM (`ML-KEM-768` / `sntrup761`) to protect session confidentiality against HNDL attacks (does not replace PQ authentication signatures).
+- **Hybrid PQ Signatures (`ssh-mldsa44-ed25519`, `ssh-mldsa87-p384`):** Composite SSH signatures pairing NIST FIPS 204 `ML-DSA` with classical `Ed25519` or `ECDSA P-384` (`ssh-mldsa87-p384` is in OpenSSH dev tree as of Dec 2026, not yet enabled by default).
+- **Crypto-Agility & HNDL (Harvest Now, Decrypt Later):** Ability to inventory and rotate algorithms across SSH, TLS, VPN, and backups without breaking ops; HNDL is recording encrypted traffic today to decrypt it later with future cryptanalysis or quantum hardware.
 
 ---
 

@@ -179,8 +179,34 @@ For **JIT access**, grant temporary `group:breakglass` membership or merge a tim
 
 ### 3.3 Explicit Headscale Limitations & Compensating Controls (`0.29.9`)
 
-- **No `Tailnet Lock`:** compromising Headscale compromises `netmap` and keys. Compensate with hub VPS hardening, MFA on SSH/IdP, and independent OpenSSH `ed25519` / SSH CA keys.
+- **No `Tailnet Lock`:** compromising Headscale compromises `netmap` and keys. Compensate with hub VPS hardening, MFA on SSH/IdP, and independent OpenSSH keys (ECDSA P-384 / existing Ed25519 / SSH CA) with hybrid PQ KEX.
 - **No `postures`, `srcPosture`, or `ipsets`** (`docs/ref/policy.md` in `v0.29.9`): enforce device compliance (disk encryption, EDR) via IdP Conditional Access (Entra ID / Okta / Keycloak + MDM) combined with short `node.expiry` / `oidc.expiry`.
+
+### 3.4 OpenSSH Hardening & Post-Quantum Crypto-Agility
+
+- **Why it matters inside a Headscale tailnet:** Classic WireGuard (`Noise_IK` over X25519) does not provide post-quantum key exchange on its own, and Headscale `0.29.x` has no `Tailnet Lock` or PQ PSK distribution. Running OpenSSH with hybrid PQ KEX protects recorded admin sessions against *harvest now, decrypt later* (HNDL), while independent host/user keys or SSH CA protect against control-plane compromise.
+- **Verified upstream state (Dec 2026):**
+  - OpenSSH commit [`5b63da2`](https://github.com/openssh/openssh-portable/commit/5b63da24d393ec5f08ec4371e09b692fc86587a8) (2026-12-03, dev tree): switches default `ssh-keygen` key type from Ed25519 to ECDSA P-384 (~192-bit classical security; not PQ). No compromise of Ed25519 is proven—do **not** mass-revoke existing Ed25519 keys solely because of this commit.
+  - Upstream OpenSSH `10.6p2` (stable): supports hybrid PQ signature `ssh-mldsa44-ed25519` (including CA).
+  - OpenSSH commit [`fc6f265`](https://github.com/openssh/openssh-portable/commit/fc6f265302adcbf88c5b4273e9cc9f4e5f81ab94) (2026-12-05, dev tree): adds `ssh-mldsa87-p384` / `ssh-mldsa87-p384-cert` (not enabled by default; never deploy master/nightly OpenSSH builds in production).
+
+| Profile | KEX | Host & User Signature | Operational Target |
+|---|---|---|---|
+| `P0` | Classical | Classical | Documented temporary exception only |
+| `P1` | Hybrid PQ (`mlkem768x25519-sha256`, fallback `sntrup761x25519-sha512@openssh.com`) | Classical (`ssh-keygen -t ecdsa -b 384 -a 100` for new keys; existing Ed25519 kept) | Immediate baseline target |
+| `P2` | Hybrid PQ | `ssh-mldsa44-ed25519` | After verifying stable packages on both sides, CA, and Go/Python/Node SSH libs |
+| `P3` | Hybrid PQ | `ssh-mldsa87-p384` | Future target after mature stable release and ecosystem support |
+
+- **Read-only audit & safe rollout:**
+  1. Inventory local capabilities and effective server config (`ssh -V`, `ssh -Q kex`, `ssh -Q sig`, `sshd -t`, `sshd -T`, and `sshd -T -C user=...,host=...,addr=...` for `Match` blocks).
+  2. Verify negotiated algorithms without multiplexing in an independent session:
+     ```bash
+     ssh -vv -o BatchMode=yes -o StrictHostKeyChecking=yes \
+       -o ControlMaster=no -o ControlPath=none -o ConnectTimeout=10 user@host true
+     ```
+  3. Keep an out-of-band console and live session open, back up configs before edits, never use `StrictHostKeyChecking=no` / `UserKnownHostsFile=/dev/null`, never delete old keys before verifying new ones in an independent session, never auto-downgrade algorithms on failure, and extend crypto-agility audits to TLS/Caddy, `age` backups, and internal CAs.
+
+> *Attribution:* The P0–P3 SSH/PQC audit workflow and agent rules are adapted for Headscale + Tailscale from *AI Agent SSH Security Standard v1.2* (2026-12-07) by Mikhail Malyshev ([@tsingular](https://t.me/tsingular)), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ---
 
