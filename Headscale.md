@@ -32,6 +32,7 @@ Goal: connect servers across data centers, office subnets, and employee workstat
 | **Production case studies & CI/CD, Egress, IoT scenarios** | [CASE_STUDIES.md](CASE_STUDIES.md) |
 | **Track 3: GitOps, IaC, K8s, `tsnet`, Prometheus, HA & 1,000+ scale** | [ADVANCED.md](ADVANCED.md) |
 | **Open-source alternatives (`NetBird`, `Nebula`, `Yggdrasil`, etc.)** | [ALTERNATIVES.md](ALTERNATIVES.md) |
+| **Glossary of Tailscale, Headscale & mesh terms** | [GLOSSARY.md](GLOSSARY.md) |
 
 ---
 

@@ -37,6 +37,7 @@ Three self-contained progressive tracks: **Track 1 (Quickstart)** → **Track 2 
 | [ADVANCED.md](ADVANCED.md) | **Track 3** — DevOps GitOps/`tests`, `cloud-init`/Ansible/Terraform, Kubernetes/`tsnet`, Prometheus/audit, HA, and 250–1,000+ scaling |
 | [CASE_STUDIES.md](CASE_STUDIES.md) | Real-world production case studies (1,000+ nodes) and reusable `Headscale 0.29.x` scenario blueprints |
 | [ALTERNATIVES.md](ALTERNATIVES.md) | Concise comparison with open-source self-hosted alternatives (`NetBird`, `Nebula`, `ZeroTier`, `OpenZiti`, `Yggdrasil`, `EasyTier`, `tinc`) & case studies |
+| [GLOSSARY.md](GLOSSARY.md) | Repo-wide glossary of Tailscale, Headscale, NAT traversal, Zero-Trust, and mesh networking terms |
 | [AGENTS.md](AGENTS.md) | Operational runbook for AI agents: intake questionnaire, deployment plan format, phased rollout gates, and rollback |
 | [CHANGELOG.md](CHANGELOG.md) | Release and revision history |
 
@@ -76,6 +77,7 @@ tailscale-self-hosted-guide/
 ├── ADVANCED.md        # Track 3: DevOps, K8s, observability & scale (EN)
 ├── ALTERNATIVES.md    # Comparison with open-source alternatives (EN)
 ├── CASE_STUDIES.md    # Production case studies & scenarios (EN)
+├── GLOSSARY.md        # Repo-wide networking & Zero-Trust glossary (EN)
 ├── CHANGELOG.md       # Changelog (EN)
 ├── examples/          # Copy-ready compose, Caddy, backup, systemd & E2E templates
 ├── skills/            # Reusable AI-agent skills (EN)
@@ -88,6 +90,7 @@ tailscale-self-hosted-guide/
     ├── ADVANCED.md    # Track 3: DevOps, K8s, observability & scale (RU)
     ├── ALTERNATIVES.md # Comparison with open-source alternatives (RU)
     ├── CASE_STUDIES.md # Production case studies & scenarios (RU)
+    ├── GLOSSARY.md    # Repo-wide networking & Zero-Trust glossary (RU)
     ├── CHANGELOG.md   # Changelog (RU)
     └── skills/        # Reusable AI-agent skills (RU)
 ```

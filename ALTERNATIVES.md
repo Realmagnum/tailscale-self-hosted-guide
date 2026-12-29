@@ -2,7 +2,7 @@
 
 🌐 **English** · [Русская версия](ru/ALTERNATIVES.md)
 
-Concise comparison of **Tailscale + Headscale** against open-source self-hosted virtual networks and P2P mesh overlays—covering both **homelab** and **corporate production**, plus real-world deployment case studies.
+Concise comparison of **Tailscale + Headscale** against open-source self-hosted virtual networks and P2P mesh overlays—covering both **homelab** and **corporate production**, plus real-world deployment case studies. Unfamiliar networking or Zero-Trust terms are explained in [GLOSSARY.md](GLOSSARY.md).
 
 ---
 
@@ -53,7 +53,53 @@ Concise comparison of **Tailscale + Headscale** against open-source self-hosted 
 
 ---
 
-## 4. Real-World Deployments & Case Studies of Alternative Projects
+## 4. Detailed Profiles of Key Solutions: Positioning, Features, Pros & Cons
+
+### 4.1 Tailscale + Headscale
+- **Positioning:** Minimalist, single-binary self-hosted control plane paired with Tailscale's polished WireGuard clients.
+- **Key features:** Embedded DERP + STUN, MagicDNS + split-DNS, `subnet-router` & `exit-node`, HuJSON `grants` + `"tests"`, OIDC auth, optional Headplane Web UI.
+- **Pros:** Very low hub footprint (~50–100 MB RAM), best-in-class mobile/desktop UX, `BSD-3-Clause` license, clean CLI & API.
+- **Cons & limits:** No built-in Web UI without Headplane; no active-active HA; lacks Device Posture, `Tailnet Lock`, `4via6`, and domain App Connectors; OIDC group sync pending `v0.33`; $O(n^2)$ `netmap` ceiling around ~250–1,000+ churning nodes.
+
+### 4.2 NetBird
+- **Positioning:** All-in-one self-hosted WireGuard Zero-Trust platform aiming for feature parity with commercial SaaS.
+- **Key features:** Built-in Web UI, OIDC group sync, Device Posture checks, MSP multi-tenancy, WebRTC ICE/STUN/TURN + Relays, built-in reverse proxy.
+- **Pros:** Complete management & SSO/posture experience out of the box; strong fit for MSPs and IT teams wanting a full admin console.
+- **Cons & limits:** Heavier multi-component control plane (Management, Signal, Relay, IdP, PostgreSQL); server components licensed under `AGPLv3`; more moving parts to upgrade than Headscale.
+
+### 4.3 Nebula (`slackhq/nebula`)
+- **Positioning:** Battle-tested decentralized overlay built by Slack for massive server fleets without a central control-plane SPOF.
+- **Key features:** Noise Protocol encryption, internal CA certificates carrying security groups, stateless Lighthouses for discovery, host-enforced firewalls.
+- **Pros:** Proven at 50,000–100,000+ hosts; zero central SPOF (Lighthouses are stateless); `MIT` license.
+- **Cons & limits:** No built-in Web UI, OIDC/SSO, or automated key rotation in OSS (unless using commercial Defined Networking); weaker mobile/roaming ergonomics than Tailscale.
+
+### 4.4 ZeroTier
+- **Positioning:** Hybrid P2P virtual **Layer 2 Ethernet + Layer 3 IP** switch for cross-cloud and industrial networks.
+- **Key features:** Native L2 broadcast/multicast/ARP/mDNS, custom Salsa20 encryption, strong UDP hole-punching, custom Root/Moon servers, self-hosted `ztnet` UI.
+- **Pros:** Unmatched for L2-dependent apps, mDNS, and unifying cloud/factory LANs; mature cross-platform clients.
+- **Cons & limits:** Commercial/controller code under `BSL 1.1` / `nonfree` (check licensing for business use); L2 broadcast chatter can waste WAN bandwidth if unfiltered; custom crypto instead of kernel WireGuard.
+
+### 4.5 OpenZiti
+- **Positioning:** Application-embedded L3/L7 Zero-Trust fabric for "Dark Services" with zero open inbound ports.
+- **Key features:** Controller + Edge Routers + Tunnelers + language SDKs, enterprise PKI, L7 service routing, `Apache-2.0` license.
+- **Pros:** Eliminates listening ports on servers and bastions; embeds Zero Trust directly inside application code.
+- **Cons & limits:** Highest operational and architectural complexity (Controller, Edge Routers, PKI, Tunnelers); overkill for standard office LAN bridging or homelabs.
+
+### 4.6 Yggdrasil (`yggdrasil-go`)
+- **Positioning:** Serverless, end-to-end encrypted **IPv6 (`200::/7`)** compact-routing mesh for resilient decentralized networks.
+- **Key features:** Ed25519 crypto-derived location-independent IPs, spanning-tree multi-hop routing, offline local multicast peering (`MulticastInterfaces`), `LGPL-3.0`.
+- **Pros:** Zero central server or IPAM; survives total internet/ISP backbone outages over local Wi-Fi/Ethernet; works on OpenWrt/VyOS.
+- **Cons & limits:** IPv6-only; officially `alpha/beta`; no centralized OIDC or instant laptop revocation; connecting to public bootstrap peers routes third-party transit traffic and exposes timing/volume metadata unless isolated via `AllowedPublicKeys`.
+
+### 4.7 EasyTier
+- **Positioning:** Lightweight Rust decentralized P2P mesh engineered to punch through hard CGNAT and hostile networks.
+- **Key features:** Zero mandatory central server, WireGuard support, multi-transport NAT traversal (**UDP, TCP, QUIC, WebSocket**), `LGPL-3.0`.
+- **Pros:** Excels where UDP is throttled or blocked; tiny footprint for OpenWrt, edge boxes, and homelabs.
+- **Cons & limits:** Younger ecosystem; lacks enterprise SSO/OIDC, MDM/Device Posture, and centralized compliance auditing.
+
+---
+
+## 5. Real-World Deployments & Case Studies of Alternative Projects
 
 - **Nebula — Slack (50,000–100,000+ production hosts):** Replaced cross-cloud IPsec tunnels with CA-certified hosts, independent Lighthouses (no SPOF), and distributed host firewalls; led to Defined Networking ([Slack Engineering](https://slack.engineering/introducing-nebula-the-open-source-global-overlay-network-from-slack/)).
 - **Netmaker — Headout & Elabram:** Headout replaced AWS VPC peering with a kernel WireGuard mesh across regions; Elabram replaced Azure VPN/OpenVPN for finance teams running heavy desktop DB apps (`Accurate`); APEX Analytix used it for Kubernetes-native meshes ([Netmaker Case Studies](https://www.netmaker.io/case-studies), [Elabram Case Study](https://www.netmaker.io/case-studies/elabram-case-study)).

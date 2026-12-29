@@ -32,6 +32,7 @@
 | **Продакшен-кейсы и сценарии (CI/CD, Egress, IoT)** | [ru/CASE_STUDIES.md](CASE_STUDIES.md) |
 | **Трек 3: GitOps, IaC, K8s, `tsnet`, Prometheus, HA и 1000+ узлов** | [ru/ADVANCED.md](ADVANCED.md) |
 | **Сравнение с альтернативами (`NetBird`, `Nebula`, `Yggdrasil` и др.)** | [ru/ALTERNATIVES.md](ALTERNATIVES.md) |
+| **Глоссарий терминов (NAT, DERP, ACL, mesh)** | [ru/GLOSSARY.md](GLOSSARY.md) |
 
 ---
 

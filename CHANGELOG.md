@@ -2,6 +2,12 @@
 
 🌐 **English** · [Русская версия](ru/CHANGELOG.md)
 
+## v1.6.0 (2026-12-29) — Detailed Solution Profiles & Repo-Wide Glossary
+
+- Expanded [ALTERNATIVES.md](ALTERNATIVES.md) and [ru/ALTERNATIVES.md](ru/ALTERNATIVES.md) with detailed profiles (positioning, key features, pros, cons & limits) for 7 flagship self-hosted solutions (`Tailscale + Headscale`, `NetBird`, `Nebula`, `ZeroTier`, `OpenZiti`, `Yggdrasil`, `EasyTier`).
+- Added repo-wide bilingual [GLOSSARY.md](GLOSSARY.md) and [ru/GLOSSARY.md](ru/GLOSSARY.md) covering 50+ networking, NAT-traversal, Zero-Trust, Linux, and operations terms across all tracks.
+- Wired into `README.md`, `README_RU.md`, `Headscale.md`, `ru/Headscale.md`, `mkdocs.yml`, and `scripts/validate_repo.py`.
+
 ## v1.5.0 (2026-12-29) — Open-Source Alternatives Comparison & Case Studies
 
 - Added [ALTERNATIVES.md](ALTERNATIVES.md) and [ru/ALTERNATIVES.md](ru/ALTERNATIVES.md):

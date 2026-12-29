@@ -2,6 +2,12 @@
 
 🌐 [English version](../CHANGELOG.md) · **Русский**
 
+## v1.6.0 (2026-12-29) — Подробные профили решений и общий глоссарий
+
+- Дополнены [ALTERNATIVES.md](../ALTERNATIVES.md) и [ru/ALTERNATIVES.md](ALTERNATIVES.md): подробный разбор 7 ключевых решений (`Tailscale + Headscale`, `NetBird`, `Nebula`, `ZeroTier`, `OpenZiti`, `Yggdrasil`, `EasyTier`) по позиционированию, функциям, плюсам и ограничениям.
+- Добавлен общий двуязычный глоссарий [GLOSSARY.md](../GLOSSARY.md) и [ru/GLOSSARY.md](GLOSSARY.md) (50+ терминов по архитектуре, обходу NAT, Zero-Trust, стеку Linux и эксплуатации по всем документам).
+- Обновлены `README.md`, `README_RU.md`, `Headscale.md`, `ru/Headscale.md`, `mkdocs.yml` и `scripts/validate_repo.py`.
+
 ## v1.5.0 (2026-12-29) — Сравнение с open-source альтернативами и кейсы внедрений
 
 - Добавлены [ALTERNATIVES.md](../ALTERNATIVES.md) и [ru/ALTERNATIVES.md](ALTERNATIVES.md):
