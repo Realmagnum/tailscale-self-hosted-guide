@@ -9,9 +9,19 @@ services:
       - "127.0.0.1:8080:8080"
       - "127.0.0.1:9090:9090"
     volumes:
-      - ./config:/etc/headscale
+      - ./config:/etc/headscale:ro
       - ./data:/var/lib/headscale
       - ./run:/var/run/headscale
+    # Optional non-root: uncomment after `chown -R 1000:1000 ./data ./run`
+    # user: "1000:1000"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+    pids_limit: 256
     healthcheck:
       test: ["CMD", "headscale", "health"]
       interval: 30s

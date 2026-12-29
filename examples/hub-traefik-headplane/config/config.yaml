@@ -4,9 +4,9 @@ metrics_listen_addr: 0.0.0.0:9090
 grpc_listen_addr: 127.0.0.1:50443
 grpc_allow_insecure: false
 
-# Replace with your Traefik Docker proxy network CIDR
+# Pin Traefik's static container IP in the proxy network and disable forwardedHeaders.insecure
 trusted_proxies:
-  - 172.18.0.0/16
+  - 172.29.0.2/32
 
 noise:
   private_key_path: /var/lib/headscale/noise_private.key
@@ -51,13 +51,13 @@ dns:
     split: {}
   extra_records: []
 
-# Optional OIDC (uncomment and create /etc/headscale/oidc_secret before enabling):
+# Optional OIDC (uncomment, create /etc/headscale/oidc_secret with chmod 600, and set short expiry):
 # oidc:
 #   only_start_if_oidc_is_available: false
 #   issuer: "https://auth.example.com/application/o/headscale/"
 #   client_id: "headscale"
 #   client_secret_path: /etc/headscale/oidc_secret
-#   expiry: 180d
+#   expiry: 7d
 #   use_expiry_from_token: false
 #   allowed_domains: ["example.com"]
 #   pkce:
@@ -74,7 +74,7 @@ log:
 logtail:
   enabled: false
 taildrop:
-  enabled: true
+  enabled: false
 auto_update:
   enabled: false
 disable_check_updates: true

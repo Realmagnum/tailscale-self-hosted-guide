@@ -1,5 +1,7 @@
 #cloud-config
 # Zero-touch Tailscale node enrollment for Headscale 0.29.x
+# SECURITY WARNING: never hardcode a reusable TS_AUTHKEY in cloud user-data (exposed via IMDS).
+# Fetch a short-lived single-use key from your secrets manager (Vault/SSM/KMS) at boot.
 package_update: true
 packages:
   - curl
@@ -9,9 +11,12 @@ runcmd:
     . /etc/os-release
     curl -fsSL "https://pkgs.tailscale.com/stable/${ID}/${VERSION_CODENAME}.noarmor.gpg" \
       -o /usr/share/keyrings/tailscale-archive-keyring.gpg
-    curl -fsSL "https://pkgs.tailscale.com/stable/${ID}/${VERSION_CODENAME}.tailscale-keyring.list" \
-      -o /etc/apt/sources.list.d/tailscale.list
+    printf 'deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] https://pkgs.tailscale.com/stable/%s %s main\n' \
+      "${ID}" "${VERSION_CODENAME}" > /etc/apt/sources.list.d/tailscale.list
     apt-get update
     DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get install -y tailscale
     systemctl enable --now tailscaled
-    tailscale up --login-server=https://hs.example.com --authkey=PREAUTH_KEY_HERE
+    umask 077
+    printf '%s' "${TS_AUTHKEY:-PREAUTH_KEY_HERE}" > /run/tailscale-authkey
+    tailscale up --login-server=https://hs.example.com --authkey=file:/run/tailscale-authkey
+    rm -f /run/tailscale-authkey

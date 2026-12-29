@@ -6,8 +6,7 @@ grpc_allow_insecure: false
 
 # Host Caddy -> 127.0.0.1:8080 arrives inside bridge container from Docker bridge gateway IP
 trusted_proxies:
-  - 127.0.0.1/32
-  - 172.28.0.0/24
+  - 172.28.0.1/32
 
 noise:
   private_key_path: /var/lib/headscale/noise_private.key
@@ -62,7 +61,7 @@ log:
 logtail:
   enabled: false
 taildrop:
-  enabled: true
+  enabled: false
 auto_update:
   enabled: false
 disable_check_updates: true

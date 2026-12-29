@@ -1,5 +1,6 @@
 ---
 # Minimal Ansible playbook for Debian/Ubuntu Tailscale enrollment to Headscale.
+# Security note: pass a single-use per-host auth key (avoid sharing one reusable key across hosts: all).
 # Inventory example (manage over MagicDNS once enrolled):
 #   [servers]
 #   wiki-01 ansible_host=wiki-01.ts.example.com
@@ -17,11 +18,14 @@
         dest: /usr/share/keyrings/tailscale-archive-keyring.gpg
         mode: "0644"
 
-    - name: Add Tailscale apt repository
-      ansible.builtin.get_url:
-        url: "https://pkgs.tailscale.com/stable/{{ ansible_distribution | lower }}/{{ ansible_distribution_release }}.tailscale-keyring.list"
+    - name: Add Tailscale apt repository locally
+      ansible.builtin.copy:
         dest: /etc/apt/sources.list.d/tailscale.list
         mode: "0644"
+        content: >-
+          deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg]
+          https://pkgs.tailscale.com/stable/{{ ansible_distribution | lower }}
+          {{ ansible_distribution_release }} main
 
     - name: Install tailscale package
       ansible.builtin.apt:
@@ -35,8 +39,21 @@
         enabled: true
         state: started
 
-    - name: Connect node to Headscale
-      ansible.builtin.command:
-        cmd: "tailscale up --login-server={{ headscale_url }} --authkey={{ tailscale_authkey }}"
-      changed_when: false
-      no_log: true
+    - name: Enroll node using temporary 0600 authkey file
+      block:
+        - name: Write temporary Tailscale authkey file
+          ansible.builtin.copy:
+            dest: /run/tailscale-authkey
+            content: "{{ tailscale_authkey }}"
+            mode: "0600"
+          no_log: true
+
+        - name: Connect node to Headscale
+          ansible.builtin.command:
+            cmd: "tailscale up --login-server={{ headscale_url }} --authkey=file:/run/tailscale-authkey"
+          changed_when: false
+      always:
+        - name: Remove temporary Tailscale authkey file
+          ansible.builtin.file:
+            path: /run/tailscale-authkey
+            state: absent

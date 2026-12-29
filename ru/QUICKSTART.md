@@ -37,14 +37,14 @@ hs.example.com {
 }
 ```
 
-Примените `sudo systemctl reload caddy`. Создайте `/opt/headscale/{config,data,run}` и `/opt/headscale/config/config.yaml`:
+Примените `sudo systemctl reload caddy`. Создайте `/opt/headscale/{config,data,run}` с `chmod 700 /opt/headscale/{data,run}` и `/opt/headscale/config/config.yaml`:
 
 ```yaml
 server_url: https://hs.example.com
 listen_addr: 0.0.0.0:8080
 metrics_listen_addr: 0.0.0.0:9090
 # Трафик с Caddy на хосте в bridge-контейнер приходит с адреса шлюза Docker-сети, а не с 127.0.0.1
-trusted_proxies: ["127.0.0.1/32", "172.28.0.0/24"]
+trusted_proxies: ["172.28.0.1/32"]
 noise: {private_key_path: /var/lib/headscale/noise_private.key}
 prefixes: {v4: 100.64.0.0/10, v6: fd7a:115c:a1e0::/48}
 database:
@@ -84,9 +84,13 @@ services:
     command: serve
     ports: ["3478:3478/udp", "127.0.0.1:8080:8080", "127.0.0.1:9090:9090"]
     volumes:
-      - ./config:/etc/headscale
+      - ./config:/etc/headscale:ro
       - ./data:/var/lib/headscale
       - ./run:/var/run/headscale
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    read_only: true
+    tmpfs: ["/tmp"]
     healthcheck:
       test: ["CMD", "headscale", "health"]
       interval: 30s
@@ -139,7 +143,7 @@ hs users create admin
 
 ## Шаг 3. Конечное устройство (`admin-pc`)
 
-Установите клиент Tailscale (`stable`) — на Debian/Ubuntu: `curl -fsSL https://tailscale.com/install.sh -o install-tailscale.sh && sudo sh install-tailscale.sh` (ручное подключение apt-репозитория `pkgs.tailscale.com` см. в [Headscale.md](Headscale.md#4-доступ-подключение-узлов-и-политика-grants)). На `admin-pc`:
+Установите клиент Tailscale (`stable`) — на Debian/Ubuntu подключите явный apt-репозиторий `pkgs.tailscale.com` (см. [Headscale.md](Headscale.md#4-доступ-подключение-узлов-и-политика-grants)). На `admin-pc`:
 
 ```bash
 sudo tailscale up --login-server=https://hs.example.com --hostname=admin-pc
@@ -167,7 +171,9 @@ sudo ethtool -K "$NETDEV" rx-udp-gro-forwarding on rx-gro-list off
 На хабе выпустите одноразовый ключ: `hs preauthkeys create --tags tag:router --expiration 1h`. На `office-gw`:
 
 ```bash
-sudo tailscale up --login-server=https://hs.example.com --hostname=office-gw --advertise-routes=10.42.0.0/24 --authkey=<PREAUTH_KEY>
+umask 077 && printf '%s' '<PREAUTH_KEY>' | sudo tee /run/tailscale-authkey >/dev/null
+sudo tailscale up --login-server=https://hs.example.com --hostname=office-gw --advertise-routes=10.42.0.0/24 --authkey=file:/run/tailscale-authkey
+sudo rm -f /run/tailscale-authkey
 ```
 
 На хабе одобрите маршрут: `hs nodes list-routes`, затем `hs nodes approve-routes --identifier <ID> --routes 10.42.0.0/24`. На Linux-клиенте `admin-pc` включите приём маршрутов: `sudo tailscale set --accept-routes=true`.

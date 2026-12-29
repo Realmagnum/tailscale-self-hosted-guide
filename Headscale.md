@@ -139,11 +139,9 @@ grpc_listen_addr: 127.0.0.1:50443
 grpc_allow_insecure: false
 
 # Bridge containers see host Caddy from the Docker bridge gateway IP, not 127.0.0.1.
-# 127.0.0.1/32 only applies to network_mode: host or bare-metal Headscale.
+# Narrow to the exact /32 gateway IP (e.g. 172.28.0.1/32) or Traefik static IP (disable forwardedHeaders.insecure).
 trusted_proxies:
-  - 127.0.0.1/32
-  - 172.28.0.0/24
-  - 172.18.0.0/16
+  - 172.28.0.1/32
 
 noise:
   private_key_path: /var/lib/headscale/noise_private.key
@@ -203,7 +201,7 @@ log:
 logtail:
   enabled: false
 taildrop:
-  enabled: true
+  enabled: false
 auto_update:
   enabled: false
 disable_check_updates: true
@@ -397,8 +395,8 @@ oidc:
   only_start_if_oidc_is_available: false   # keep false so temporary IdP outages do not block Headscale startup
   issuer: "https://auth.example.com/application/o/headscale/"
   client_id: "headscale"
-  client_secret_path: /etc/headscale/oidc_secret
-  expiry: 180d
+  client_secret_path: /etc/headscale/oidc_secret   # chmod 600
+  expiry: 7d
   use_expiry_from_token: false
   allowed_domains: ["example.com"]
   pkce:
@@ -555,6 +553,14 @@ Best when you have many services, need CNAMEs/wildcards, or already run corporat
        container_name: adguardhome
        restart: unless-stopped
        network_mode: host
+      security_opt:
+        - no-new-privileges:true
+      cap_drop:
+        - ALL
+      cap_add:
+        - NET_BIND_SERVICE
+      read_only: true
+      # Note: network_mode: host shares the host loopback (127.0.0.1:8080/3000/9090).
        volumes:
          - ./work:/opt/adguardhome/work
          - ./conf:/opt/adguardhome/conf
@@ -706,7 +712,7 @@ Headplane (`0.8.3`) provides a web console for nodes, keys, and routes.
 6. **Real client IPs in logs:** configure `trusted_proxies` in `config.yaml`, otherwise logs only show your reverse proxy's IP.
 7. **Application-level auth:** tailnet membership does not replace authentication inside apps (`wiki`, databases, admin panels).
 8. **Offboarding & lost devices:** immediately expire the node (`hs nodes expire --identifier <ID>`), disable IdP/OIDC access, and revoke active app sessions.
-9. **Hub & Edge VPS baseline hardening:** before setting `PasswordAuthentication no` and `PermitRootLogin prohibit-password`, verify `authorized_keys` is non-empty and test a second SSH session; restrict public SSH (`22/tcp`) to trusted management CIDRs (or tailnet-only once verified with out-of-band console recovery) via cloud firewall and/or UFW; enable `fail2ban` with incremental bans (`bantime.increment = true`); cap `systemd-journald` (`/etc/systemd/journald.conf.d/size.conf`: `SystemMaxUse=500M`, `MaxRetentionSec=1month`) so logs do not fill small VPS disks and break SQLite; on VPS hosts inside the tailnet, allow `ufw allow in on tailscale0`.
+9. **Hub & Edge VPS baseline hardening:** before setting `PasswordAuthentication no` and `PermitRootLogin no` (use a non-root sudo user), verify `authorized_keys` is non-empty and test a second SSH session; restrict public SSH (`22/tcp`) to trusted management CIDRs (or tailnet-only once verified with out-of-band console recovery) via cloud firewall and/or UFW; enable `fail2ban` with incremental bans (`bantime.increment = true`); cap `systemd-journald` (`/etc/systemd/journald.conf.d/size.conf`: `SystemMaxUse=500M`, `MaxRetentionSec=1month`) so logs do not fill small VPS disks and break SQLite; on VPS hosts inside the tailnet, allow `ufw allow in on tailscale0`.
 
 ### Security Gate Checklist
 

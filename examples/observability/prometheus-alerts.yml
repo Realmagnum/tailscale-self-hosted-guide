@@ -32,3 +32,14 @@ groups:
           severity: warning
         annotations:
           summary: "Headscale CPU high (check netmap churn or fleet size)"
+
+      - alert: HeadscaleAuthFailures
+        expr: rate(http_requests_total{job="headscale",status=~"401|403"}[5m]) > 0.2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Elevated 401/403 responses on Headscale (check brute-force or /admin probes)"
+
+# Also monitor host disk space (node_filesystem_avail_bytes < 15% breaks SQLite)
+# and backup freshness (last successful headscale-backup.sh run > 26h).

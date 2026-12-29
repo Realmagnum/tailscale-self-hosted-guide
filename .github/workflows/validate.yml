@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   lint-and-test:
     runs-on: ubuntu-latest
@@ -22,11 +25,11 @@ jobs:
           find skills ru/skills examples -name '*.sh' -print0 | xargs -0 shellcheck -S warning
       - name: Lint Ansible playbooks
         run: |
-          pip install --quiet ansible-lint
+          pip install --quiet "ansible-lint>=24,<27"
           ansible-lint examples/provisioning/ansible-tailscale.yml examples/provisioning/ansible-headscale-hub.yml
       - name: Build MkDocs documentation site
         run: |
-          pip install --quiet mkdocs-material
+          pip install --quiet "mkdocs-material>=9.5,<10"
           mkdir -p docs_build
           cp -a *.md ru skills examples docs_build/
           mkdocs build -d /tmp/mkdocs-site
@@ -47,7 +50,6 @@ jobs:
             tmp=$(mktemp -d)
             mkdir -p "$tmp/config" "$tmp/data" "$tmp/run"
             cp "$dir/config/config.yaml" "$dir/config/acl.hujson" "$tmp/config/"
-            chmod 777 "$tmp/data" "$tmp/run"
             docker run --rm --network none \
               -v "$tmp/config:/etc/headscale:ro" \
               -v "$tmp/data:/var/lib/headscale" \
@@ -62,8 +64,6 @@ jobs:
           cp examples/pilot-caddy/config/config.yaml "$tmp/config/config.yaml"
           cp examples/pilot-caddy/config/acl.hujson "$tmp/config/acl.hujson"
           cp examples/hub-traefik-headplane/config/acl.hujson "$tmp/config/hub-acl.hujson"
-          cp examples/gitops-acl/acl.hujson "$tmp/config/gitops-acl.hujson"
-          chmod 777 "$tmp/data" "$tmp/run"
           docker run -d --name hs-policy-ci \
             -v "$tmp/config:/etc/headscale:ro" \
             -v "$tmp/data:/var/lib/headscale" \

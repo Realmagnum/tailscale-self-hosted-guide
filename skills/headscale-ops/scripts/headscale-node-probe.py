@@ -26,6 +26,7 @@ import os
 import shlex
 import subprocess
 import sys
+import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
@@ -93,6 +94,8 @@ def send_alert(
 ) -> None:
     if not webhook_url:
         return
+    if urllib.parse.urlparse(webhook_url).scheme != "https":
+        raise ValueError("WEBHOOK_URL must use https://")
     headers: dict[str, str] = {}
     if webhook_token:
         headers["Authorization"] = f"Bearer {webhook_token}"

@@ -21,6 +21,11 @@
     # Restrict SSH to trusted management CIDRs in production, e.g. ["203.0.113.50/32"]
     headscale_ssh_allowed_cidrs: []
     headscale_bridge_subnet: "172.28.0.0/24"
+    headscale_bridge_gateway: "172.28.0.1"
+    headscale_allow_public_ssh: false
+    headscale_harden_sshd: true
+    headscale_admin_authorized_keys_path: "/root/.ssh/authorized_keys"
+    headscale_sshd_kex_algorithms: ""
     headscale_age_pubkey: ""
     headscale_backup_retention_days: 14
     headscale_allow_placeholders: false
@@ -44,6 +49,14 @@
         fail_msg: >-
           Override headscale_domain and headscale_public_ipv4
           (or set headscale_allow_placeholders=true for testing).
+
+    - name: Assert SSH access is restricted or public SSH is explicitly allowed
+      ansible.builtin.assert:
+        that:
+          - (headscale_ssh_allowed_cidrs | length > 0) or (headscale_allow_public_ssh | bool)
+        fail_msg: >-
+          Set headscale_ssh_allowed_cidrs (recommended) or
+          headscale_allow_public_ssh=true explicitly.
 
     - name: Install baseline security and utility packages
       ansible.builtin.apt:
@@ -120,12 +133,52 @@
       register: ufw_allow_ssh_cidr
       changed_when: "'Skipping' not in ufw_allow_ssh_cidr.stdout"
 
-    - name: Allow SSH from any address when no management CIDRs are set
+    - name: Remove open SSH UFW rule when management CIDRs are enforced
+      ansible.builtin.command:
+        cmd: "ufw delete allow {{ headscale_ssh_port }}/tcp"
+      when: headscale_ssh_allowed_cidrs | length > 0
+      register: ufw_del_ssh
+      failed_when: false
+      changed_when: "'Rule deleted' in ufw_del_ssh.stdout"
+
+    - name: Allow SSH from any address when explicitly permitted
       ansible.builtin.command:
         cmd: "ufw allow {{ headscale_ssh_port }}/tcp"
-      when: headscale_ssh_allowed_cidrs | length == 0
+      when:
+        - headscale_ssh_allowed_cidrs | length == 0
+        - headscale_allow_public_ssh | bool
       register: ufw_allow_ssh_any
       changed_when: "'Skipping' not in ufw_allow_ssh_any.stdout"
+
+    - name: Check admin authorized_keys before hardening sshd
+      ansible.builtin.stat:
+        path: "{{ headscale_admin_authorized_keys_path }}"
+      register: admin_auth_keys
+      when: headscale_harden_sshd | bool
+
+    - name: Assert admin authorized_keys is present and non-empty
+      ansible.builtin.assert:
+        that:
+          - admin_auth_keys.stat.exists
+          - admin_auth_keys.stat.size > 0
+        fail_msg: "Refusing to disable SSH passwords without non-empty authorized_keys."
+      when: headscale_harden_sshd | bool
+
+    - name: Configure sshd baseline hardening drop-in
+      ansible.builtin.copy:
+        dest: /etc/ssh/sshd_config.d/99-headscale-hardening.conf
+        mode: "0644"
+        validate: "sshd -t -f %s"
+        content: |
+          PasswordAuthentication no
+          KbdInteractiveAuthentication no
+          PermitRootLogin no
+          PubkeyAuthentication yes
+          {% if headscale_sshd_kex_algorithms | length > 0 %}
+          KexAlgorithms {{ headscale_sshd_kex_algorithms }}
+          {% endif %}
+      when: headscale_harden_sshd | bool
+      notify: Reload ssh
 
     - name: Set UFW default incoming policy
       ansible.builtin.command:
@@ -230,7 +283,7 @@
         enabled: true
         state: started
 
-    - name: Create Headscale directories
+    - name: Create Headscale base and config directories
       ansible.builtin.file:
         path: "{{ item }}"
         state: directory
@@ -238,6 +291,13 @@
       loop:
         - "{{ headscale_dir }}"
         - "{{ headscale_dir }}/config"
+
+    - name: Create Headscale sensitive data and runtime directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0700"
+      loop:
         - "{{ headscale_dir }}/data"
         - "{{ headscale_dir }}/run"
 
@@ -257,9 +317,17 @@
                 - "127.0.0.1:8080:8080"
                 - "127.0.0.1:9090:9090"
               volumes:
-                - ./config:/etc/headscale
+                - ./config:/etc/headscale:ro
                 - ./data:/var/lib/headscale
                 - ./run:/var/run/headscale
+              security_opt:
+                - no-new-privileges:true
+              cap_drop:
+                - ALL
+              read_only: true
+              tmpfs:
+                - /tmp
+              pids_limit: 256
               healthcheck:
                 test: ["CMD", "headscale", "health"]
                 interval: 30s
@@ -287,8 +355,7 @@
           grpc_allow_insecure: false
 
           trusted_proxies:
-            - 127.0.0.1/32
-            - {{ headscale_bridge_subnet }}
+            - {{ headscale_bridge_gateway }}/32
 
           noise:
             private_key_path: /var/lib/headscale/noise_private.key
@@ -343,25 +410,19 @@
           logtail:
             enabled: false
           taildrop:
-            enabled: true
+            enabled: false
           auto_update:
             enabled: false
           disable_check_updates: true
 
-    - name: Create starter acl.hujson if missing
+    - name: Create starter default-deny acl.hujson if missing
       ansible.builtin.copy:
         dest: "{{ headscale_dir }}/config/acl.hujson"
         mode: "0640"
         force: false
         content: |
           {
-            "grants": [
-              {
-                "src": ["autogroup:member"],
-                "dst": ["autogroup:member"],
-                "ip": ["*"]
-              }
-            ]
+            "grants": []
           }
 
     - name: Validate Headscale configuration
@@ -387,6 +448,7 @@
         content: |
           #!/usr/bin/env bash
           set -euo pipefail
+          umask 077
           DEST="${DEST:-/var/backups/headscale}"
           HEADSCALE_DIR="${HEADSCALE_DIR:-{{ headscale_dir }}}"
           AGE_PUBKEY="${AGE_PUBKEY:-{{ headscale_age_pubkey }}}"
@@ -395,13 +457,19 @@
           TMPDIR="$(mktemp -d)"
           trap 'rm -rf "$TMPDIR"' EXIT
           mkdir -p "$DEST"
+          chmod 700 "$DEST"
           sqlite3 "$HEADSCALE_DIR/data/db.sqlite" ".backup '$TMPDIR/db.sqlite'"
           sqlite3 "$TMPDIR/db.sqlite" "PRAGMA integrity_check;" | grep -qx ok
+          cfg_files=(config.yaml acl.hujson)
+          for opt in oidc_secret derp.yaml extra-records.json; do
+            [ -f "$HEADSCALE_DIR/config/$opt" ] && cfg_files+=("$opt")
+          done
           tar -czf - \
             -C "$TMPDIR" db.sqlite \
-            -C "$HEADSCALE_DIR/config" config.yaml acl.hujson \
+            -C "$HEADSCALE_DIR/config" "${cfg_files[@]}" \
             -C "$HEADSCALE_DIR/data" noise_private.key derp_server_private.key \
-            | age -r "$AGE_PUBKEY" > "$DEST/headscale-$STAMP.tar.gz.age"
+            | age -r "$AGE_PUBKEY" > "$TMPDIR/headscale-$STAMP.tar.gz.age"
+          mv "$TMPDIR/headscale-$STAMP.tar.gz.age" "$DEST/headscale-$STAMP.tar.gz.age"
           find "$DEST" -type f -name 'headscale-*.tar.gz.age' -mtime +"$RETENTION_DAYS" -delete
       when: headscale_age_pubkey | length > 0
 
@@ -429,4 +497,9 @@
     - name: Reload caddy
       ansible.builtin.systemd:
         name: caddy
+        state: reloaded
+
+    - name: Reload ssh
+      ansible.builtin.systemd:
+        name: ssh
         state: reloaded

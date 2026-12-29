@@ -2,6 +2,12 @@
 
 🌐 **English** · [Русская версия](ru/CHANGELOG.md)
 
+## v1.7.0 (2026-12-29) — DevSecOps Hardening Pass (P0 + P1)
+
+- **Perimeter, K8s & CI/CD:** fixed `@tailnetOnly` path bypass (`path_regexp (?i)^/(admin|webhook)(/|$)` + IPv6 tailnet) in `examples/edge-vps/Caddyfile`; scoped K8s RBAC to `resourceNames` + disabled Pod `automountServiceAccountToken` + Restricted PSS in `examples/k8s-sidecar/deployment.yaml`; fixed expression injection and added least-privilege `permissions` across `.github/workflows/*.yml`.
+- **Containers, Proxy & ACLs:** added `no-new-privileges`, `cap_drop: [ALL]`, `read_only: true`, `pids_limit`, and `:ro` config mounts to Compose templates; added Traefik `ipAllowList` + internal network in `hub-traefik-headplane/`; narrowed `trusted_proxies` to `/32` and `tag:edge` to `tag:app-n8n`.
+- **Provisioning, Backups & Monitoring:** switched `ansible-headscale-hub.yml` starter ACL to `{"grants": []}`, added `sshd` hardening + UFW open-rule cleanup + `0700` `data`/`run`; switched `ansible-tailscale.yml` and `cloud-init` to `--authkey=file:/run/tailscale-authkey`; added `umask 077` + atomic `mv` to `headscale-backup.sh`; added Litestream S3 SSE-KMS/IAM warnings, `systemd` sandboxing, `https://` validation in `headscale-node-probe.py`, structural YAML/JSON parsing in `headscale-audit.sh`, and synced AI-agent guardrails across `skills/*/SKILL.md`.
+
 ## v1.6.3 (2026-12-29) — OpenSSH Post-Quantum Crypto-Agility & Agent SSH Guardrails
 
 - Added OpenSSH hardening and post-quantum crypto-agility guide (`P0`–`P3` profiles, hybrid PQ KEX, ECDSA P-384 / `ssh-mldsa44-ed25519` / `ssh-mldsa87-p384` upstream status, CC BY 4.0 attribution) in [ADVANCED.md](ADVANCED.md#34-openssh-hardening--post-quantum-crypto-agility) and [ru/ADVANCED.md](ru/ADVANCED.md#34-харденинг-openssh-и-постквантовая-крипто-агильность), plus concise Track 2 updates in [Headscale.md](Headscale.md) and [ru/Headscale.md](ru/Headscale.md).

@@ -1,3 +1,7 @@
+# SECURITY: Litestream does NOT client-side encrypt SQLite WAL frames.
+# Enforce SSE-KMS + bucket public-access block + Object Lock/versioning on S3,
+# scope IAM to s3:GetObject/PutObject/DeleteObject/ListBucket on the headscale/* prefix,
+# and pass LITESTREAM_ACCESS_KEY_ID / LITESTREAM_SECRET_ACCESS_KEY via a 0600 EnvironmentFile.
 dbs:
   - path: /opt/headscale/data/db.sqlite
     replicas:

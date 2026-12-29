@@ -57,13 +57,13 @@ Internet (HTTPS :443) ──► Edge VPS (Caddy, tag:edge) ══ WireGuard tail
    {
      "tagOwners": {
        "tag:edge": ["infra@"],
-       "tag:srv": ["infra@"]
+       "tag:app-n8n": ["infra@"]
      },
      "grants": [
        {
          "src": ["tag:edge"],
-         "dst": ["tag:srv"],
-         "ip": ["tcp:5678", "tcp:8080"]
+         "dst": ["tag:app-n8n"],
+         "ip": ["tcp:5678"]
        }
      ]
    }
@@ -79,8 +79,8 @@ Internet (HTTPS :443) ──► Edge VPS (Caddy, tag:edge) ══ WireGuard tail
        }
 
        @tailnetOnly {
-           path /admin/* /webhook/*
-           not remote_ip 100.64.0.0/10
+           path_regexp (?i)^/(admin|webhook)(/|$)
+           not remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48
        }
        respond @tailnetOnly 403
 
@@ -204,7 +204,7 @@ For **JIT access**, grant temporary `group:breakglass` membership or merge a tim
      ssh -vv -o BatchMode=yes -o StrictHostKeyChecking=yes \
        -o ControlMaster=no -o ControlPath=none -o ConnectTimeout=10 user@host true
      ```
-  3. Keep an out-of-band console and live session open, back up configs before edits, never use `StrictHostKeyChecking=no` / `UserKnownHostsFile=/dev/null`, never delete old keys before verifying new ones in an independent session, never auto-downgrade algorithms on failure, and extend crypto-agility audits to TLS/Caddy, `age` backups, and internal CAs.
+  3. Keep an out-of-band console and live session open, back up configs before edits, prefer FIDO2 hardware keys (`ed25519-sk` / `ecdsa-sk`) for hub admins, never use `StrictHostKeyChecking=no` / `UserKnownHostsFile=/dev/null`, never delete old keys before verifying new ones in an independent session, never auto-downgrade algorithms on failure, and extend crypto-agility audits to TLS/Caddy, `age` backups, and internal CAs.
 
 > *Attribution:* The P0–P3 SSH/PQC audit workflow and agent rules are adapted for Headscale + Tailscale from *AI Agent SSH Security Standard v1.2* (2026-12-07) by Mikhail Malyshev ([@tsingular](https://t.me/tsingular)), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
@@ -230,7 +230,7 @@ Per `headscale@v0.29.9` `config-example.yaml`, **PostgreSQL is officially discou
           snapshot-interval: 1h
           retention: 24h
   ```
-  Litestream replicates only `db.sqlite` — back up `config.yaml`, `acl.hujson`, `noise_private.key`, and `derp_server_private.key` separately (encrypted with `age` or in a secrets manager).
+  Litestream replicates only `db.sqlite` and does **not** client-side encrypt WAL frames — enforce S3 SSE-KMS, public-access block, Object Lock/versioning, prefix-scoped IAM, and pass S3 keys via a `0600` `EnvironmentFile`. Back up `config.yaml`, `acl.hujson`, `noise_private.key`, and `derp_server_private.key` separately (encrypted with `age` or in a secrets manager).
 - **Legacy PostgreSQL (`0.29.9` keys):** `host`, `port`, `name`, `user`, `pass`, `max_open_conns`, `max_idle_conns`, `conn_max_idle_time_secs`, `ssl` — run strictly **Active-Standby** (e.g., `Keepalived` ensuring only one Headscale instance writes at a time).
 
 ### 4.2 SPOF Removal & Standalone Multi-Region DERP (`derp.yaml`)
@@ -270,7 +270,7 @@ regions:
         derpport: 443
 ```
 
-Run `derper` with `-verify-client-url=https://hs.example.com/verify`. Set `-verify-client-url-fail-open=false` for strict security (deny relaying if Headscale is down) or `true` to keep relaying during temporary control-plane outages.
+Run `derper` with `-verify-client-url=https://hs.example.com/verify`. Set `-verify-client-url-fail-open=false` for strict security (deny relaying if Headscale is down); setting `true` turns the relay into an unauthenticated open relay during Headscale outages.
 
 ### 4.3 Scaling Limits, Bootstrapping Paradox & Sharding (500–1,000+ Nodes)
 

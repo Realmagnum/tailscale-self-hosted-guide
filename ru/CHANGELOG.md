@@ -2,6 +2,12 @@
 
 🌐 [English version](../CHANGELOG.md) · **Русский**
 
+## v1.7.0 (2026-12-29) — Комплексный DevSecOps-харденинг (P0 + P1)
+
+- **Периметр, K8s и CI/CD:** исправлен обход `@tailnetOnly` (`path_regexp (?i)^/(admin|webhook)(/|$)` + IPv6 tailnet) в `examples/edge-vps/Caddyfile`; ограничены права K8s RBAC через `resourceNames`, отключён `automountServiceAccountToken` и добавлен Restricted PSS в `examples/k8s-sidecar/deployment.yaml`; устранена инъекция выражений и добавлены минимальные `permissions` в `.github/workflows/*.yml`.
+- **Контейнеры, прокси и ACL:** добавлены `no-new-privileges`, `cap_drop: [ALL]`, `read_only: true`, `pids_limit` и `:ro` для конфигов в Compose-шаблонах; добавлены Traefik `ipAllowList` и внутренняя сеть в `hub-traefik-headplane/`; сужены `trusted_proxies` до `/32` и `tag:edge` до `tag:app-n8n`.
+- **Provisioning, бэкапы и мониторинг:** стартовый ACL в `ansible-headscale-hub.yml` заменён на `{"grants": []}`, добавлен харденинг `sshd`, удаление открытого правила UFW и права `0700` на `data`/`run`; в `ansible-tailscale.yml` и `cloud-init` внедрён `--authkey=file:/run/tailscale-authkey`; в `headscale-backup.sh` добавлены `umask 077` и атомарный `mv`; добавлены требования SSE-KMS/IAM для Litestream, sandboxing для `systemd`-юнитов, проверка `https://` в `headscale-node-probe.py`, структурный парсинг в `headscale-audit.sh` и синхронизированы guardrails в `skills/*/SKILL.md`.
+
 ## v1.6.3 (2026-12-29) — Постквантовая крипто-агильность OpenSSH и правила SSH для AI-агентов
 
 - Добавлен раздел по харденингу OpenSSH и постквантовой крипто-агильности (профили `P0`–`P3`, гибридный PQ KEX, статус ECDSA P-384 / `ssh-mldsa44-ed25519` / `ssh-mldsa87-p384` в upstream, атрибуция CC BY 4.0) в [ADVANCED.md](../ADVANCED.md#34-openssh-hardening--post-quantum-crypto-agility) и [ru/ADVANCED.md](ADVANCED.md#34-харденинг-openssh-и-постквантовая-крипто-агильность), а также обновлены [Headscale.md](../Headscale.md) и [ru/Headscale.md](Headscale.md).

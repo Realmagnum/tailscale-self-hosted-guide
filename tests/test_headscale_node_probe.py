@@ -102,6 +102,13 @@ class TestHeadscaleNodeProbe(unittest.TestCase):
             self.assertIn("wiki-01", body["text"])
             self.assertIn("online=False", body["text"])
 
+    def test_non_https_webhook_rejected(self) -> None:
+        for idx, path in enumerate(PROBE_PATHS):
+            mod = load_module(path, idx)
+            for bad_url in ("http://ntfy.example.com/alerts", "file:///etc/passwd"):
+                with self.assertRaises(ValueError):
+                    mod.send_alert("test", bad_url)
+
 
 if __name__ == "__main__":
     unittest.main()

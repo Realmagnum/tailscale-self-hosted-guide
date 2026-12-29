@@ -139,11 +139,9 @@ grpc_listen_addr: 127.0.0.1:50443
 grpc_allow_insecure: false
 
 # Трафик с Caddy на хосте в bridge-контейнер приходит с адреса шлюза Docker-сети, а не с 127.0.0.1.
-# 127.0.0.1/32 работает только при network_mode: host или установке Headscale на хост.
+# Сузьте до точного /32 IP шлюза (172.28.0.1/32) или статического IP Traefik (отключив forwardedHeaders.insecure).
 trusted_proxies:
-  - 127.0.0.1/32
-  - 172.28.0.0/24
-  - 172.18.0.0/16
+  - 172.28.0.1/32
 
 noise:
   private_key_path: /var/lib/headscale/noise_private.key
@@ -203,7 +201,7 @@ log:
 logtail:
   enabled: false
 taildrop:
-  enabled: true
+  enabled: false
 auto_update:
   enabled: false
 disable_check_updates: true
@@ -397,8 +395,8 @@ oidc:
   only_start_if_oidc_is_available: false   # false не даст временному сбою IdP заблокировать старт Headscale
   issuer: "https://auth.example.com/application/o/headscale/"
   client_id: "headscale"
-  client_secret_path: /etc/headscale/oidc_secret
-  expiry: 180d
+  client_secret_path: /etc/headscale/oidc_secret   # chmod 600
+  expiry: 7d
   use_expiry_from_token: false
   allowed_domains: ["example.com"]
   pkce:
@@ -555,6 +553,14 @@ dns:
        container_name: adguardhome
        restart: unless-stopped
        network_mode: host
+      security_opt:
+        - no-new-privileges:true
+      cap_drop:
+        - ALL
+      cap_add:
+        - NET_BIND_SERVICE
+      read_only: true
+      # Примечание: network_mode: host делит loopback хоста (127.0.0.1:8080/3000/9090).
        volumes:
          - ./work:/opt/adguardhome/work
          - ./conf:/opt/adguardhome/conf
@@ -706,7 +712,7 @@ Headplane (`0.8.3`) даёт веб-консоль для просмотра у�
 6. **Реальные IP в логах:** настройте `trusted_proxies` в `config.yaml`, иначе в логах Headscale будет только IP вашего прокси, и расследование инцидентов станет невозможным.
 7. **Авторизация на уровне приложений:** наличие доступа в tailnet не заменяет аутентификацию в самих сервисах (`wiki`, БД, админки).
 8. **Оффбординг и потеря устройства:** при увольнении или утере ноутбука немедленно отзовите узел (`hs nodes expire --identifier <ID>`), закройте доступ в IdP/OIDC и отзовите активные сессии приложений.
-9. **Базовый харденинг хаба и Edge VPS:** до отключения паролей SSH (`PasswordAuthentication no`, `PermitRootLogin prohibit-password`) проверьте непустой `authorized_keys` и откройте вторую SSH-сессию; ограничьте публичный SSH (`22/tcp`) доверенными management-подсетями (или только tailnet после проверки аварийной консоли) через облачный фаервол и/или UFW; включите `fail2ban` с нарастающим баном (`bantime.increment = true`); ограничьте размер `systemd-journald` (`/etc/systemd/journald.conf.d/size.conf`: `SystemMaxUse=500M`, `MaxRetentionSec=1month`), чтобы логи не забили диск VPS и не остановили SQLite; на VPS, входящем в tailnet, добавьте `ufw allow in on tailscale0`.
+9. **Базовый харденинг хаба и Edge VPS:** до отключения паролей SSH (`PasswordAuthentication no`, `PermitRootLogin no` с отдельным sudo-пользователем) проверьте непустой `authorized_keys` и откройте вторую SSH-сессию; ограничьте публичный SSH (`22/tcp`) доверенными management-подсетями (или только tailnet после проверки аварийной консоли) через облачный фаервол и/или UFW; включите `fail2ban` с нарастающим баном (`bantime.increment = true`); ограничьте размер `systemd-journald` (`/etc/systemd/journald.conf.d/size.conf`: `SystemMaxUse=500M`, `MaxRetentionSec=1month`), чтобы логи не забили диск VPS и не остановили SQLite; на VPS, входящем в tailnet, добавьте `ufw allow in on tailscale0`.
 
 ### Чек-лист перед допуском сотрудников (Security Gate)
 

@@ -4,7 +4,8 @@
     "tag:dns": ["infra@"],
     "tag:router": ["infra@"],
     "tag:exit": ["infra@"],
-    "tag:edge": ["infra@"]
+    "tag:edge": ["infra@"],
+    "tag:app-n8n": ["infra@"]
   },
   "groups": {
     "group:admins": ["infra@"],
@@ -13,7 +14,7 @@
   "grants": [
     {
       "src": ["group:admins"],
-      "dst": ["tag:srv", "tag:dns", "tag:router", "tag:exit", "tag:edge"],
+      "dst": ["tag:srv", "tag:dns", "tag:router", "tag:exit", "tag:edge", "tag:app-n8n"],
       "ip": ["*"]
     },
     {
@@ -28,8 +29,8 @@
     },
     {
       "src": ["tag:edge"],
-      "dst": ["tag:srv"],
-      "ip": ["tcp:5678", "tcp:8080"]
+      "dst": ["tag:app-n8n"],
+      "ip": ["tcp:5678"]
     }
   ]
 }

@@ -12,8 +12,8 @@ app.example.com {
     }
 
     @tailnetOnly {
-        path /admin/* /webhook/*
-        not remote_ip 100.64.0.0/10
+        path_regexp (?i)^/(admin|webhook)(/|$)
+        not remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48
     }
     respond @tailnetOnly 403
 

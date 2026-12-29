@@ -8,10 +8,19 @@ http://hs.example.com {
 }
 
 hs.example.com {
-    # Uncomment if Headplane is enabled on 127.0.0.1:3000:
-    # handle /admin* {
+    # Uncomment if Headplane is enabled on 127.0.0.1:3000 (restrict to admin/tailnet IPs):
+    # @adminAllowed {
+    #     path_regexp (?i)^/admin(/|$)
+    #     remote_ip 203.0.113.50/32 100.64.0.0/10 fd7a:115c:a1e0::/48
+    # }
+    # handle @adminAllowed {
     #     reverse_proxy 127.0.0.1:3000
     # }
+    # @adminDenied {
+    #     path_regexp (?i)^/admin(/|$)
+    #     not remote_ip 203.0.113.50/32 100.64.0.0/10 fd7a:115c:a1e0::/48
+    # }
+    # respond @adminDenied 403
 
     reverse_proxy 127.0.0.1:8080 {
         header_up True-Client-IP {remote_host}

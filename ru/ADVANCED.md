@@ -57,13 +57,13 @@ Headscale `0.29.9` поддерживает блок `"tests"` в HuJSON (`cmd/h
    {
      "tagOwners": {
        "tag:edge": ["infra@"],
-       "tag:srv": ["infra@"]
+       "tag:app-n8n": ["infra@"]
      },
      "grants": [
        {
          "src": ["tag:edge"],
-         "dst": ["tag:srv"],
-         "ip": ["tcp:5678", "tcp:8080"]
+         "dst": ["tag:app-n8n"],
+         "ip": ["tcp:5678"]
        }
      ]
    }
@@ -79,8 +79,8 @@ Headscale `0.29.9` поддерживает блок `"tests"` в HuJSON (`cmd/h
        }
 
        @tailnetOnly {
-           path /admin/* /webhook/*
-           not remote_ip 100.64.0.0/10
+           path_regexp (?i)^/(admin|webhook)(/|$)
+           not remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48
        }
        respond @tailnetOnly 403
 
@@ -204,7 +204,7 @@ Headscale отдаёт метрики на `metrics_listen_addr` (`:9090/metrics
      ssh -vv -o BatchMode=yes -o StrictHostKeyChecking=yes \
        -o ControlMaster=no -o ControlPath=none -o ConnectTimeout=10 user@host true
      ```
-  3. Держите открытыми out-of-band консоль и живую сессию, делайте бэкап конфигов до правок, не используйте `StrictHostKeyChecking=no` / `UserKnownHostsFile=/dev/null`, не удаляйте старые ключи до проверки новых в независимой сессии, не делайте автоматический downgrade алгоритмов при ошибке и распространяйте аудит крипто-агильности на TLS/Caddy, `age`-бэкапы и внутренние CA.
+  3. Держите открытыми out-of-band консоль и живую сессию, делайте бэкап конфигов до правок, для админов хаба отдавайте приоритет аппаратным FIDO2-ключам (`ed25519-sk` / `ecdsa-sk`), не используйте `StrictHostKeyChecking=no` / `UserKnownHostsFile=/dev/null`, не удаляйте старые ключи до проверки новых в независимой сессии, не делайте автоматический downgrade алгоритмов при ошибке и распространяйте аудит крипто-агильности на TLS/Caddy, `age`-бэкапы и внутренние CA.
 
 > *Атрибуция:* процесс аудита SSH/PQC по уровням P0–P3 и правила для агентов адаптированы для Headscale + Tailscale из *AI Agent SSH Security Standard v1.2* (2026-12-07), автор Mikhail Malyshev ([@tsingular](https://t.me/tsingular)), лицензия [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
@@ -230,7 +230,7 @@ Headscale отдаёт метрики на `metrics_listen_addr` (`:9090/metrics
           snapshot-interval: 1h
           retention: 24h
   ```
-  Litestream реплицирует только `db.sqlite` — файлы `config.yaml`, `acl.hujson`, `noise_private.key` и `derp_server_private.key` сохраняйте отдельно (шифруйте через `age` или храните в менеджере секретов).
+  Litestream реплицирует только `db.sqlite` и **не шифрует** WAL-сегменты на клиенте — включите SSE-KMS, запрет публичного доступа, Object Lock/версионирование, узкий IAM на префикс и передавайте S3-ключи через `EnvironmentFile` `0600`. Файлы `config.yaml`, `acl.hujson`, `noise_private.key` и `derp_server_private.key` сохраняйте отдельно (шифруйте через `age` или храните в менеджере секретов).
 - **Legacy PostgreSQL (точные ключи `0.29.9`):** `host`, `port`, `name`, `user`, `pass`, `max_open_conns`, `max_idle_conns`, `conn_max_idle_time_secs`, `ssl` — строго в режиме **Active-Standby** (например, через `Keepalived`, чтобы в БД писал только один процесс).
 
 ### 4.2 Устранение SPOF и отдельные multi-region DERP (`derp.yaml`)
@@ -270,7 +270,7 @@ regions:
         derpport: 443
 ```
 
-Запускайте `derper` с флагом `-verify-client-url=https://hs.example.com/verify`. Флаг `-verify-client-url-fail-open=false` запрещает ретрансляцию при падении Headscale (строгая безопасность), а `true` сохраняет работу релея при временном простое control plane.
+Запускайте `derper` с флагом `-verify-client-url=https://hs.example.com/verify`. Флаг `-verify-client-url-fail-open=false` запрещает ретрансляцию при падении Headscale (строгая безопасность); значение `true` при падении control plane превращает релей в открытый неаутентифицированный прокси.
 
 ### 4.3 Границы масштабирования, Bootstrapping Paradox и шардирование (500–1000+ узлов)
 

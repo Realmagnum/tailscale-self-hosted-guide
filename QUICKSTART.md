@@ -37,14 +37,14 @@ hs.example.com {
 }
 ```
 
-Run `sudo systemctl reload caddy`. Create `/opt/headscale/{config,data,run}` and `/opt/headscale/config/config.yaml`:
+Run `sudo systemctl reload caddy`. Create `/opt/headscale/{config,data,run}` with `chmod 700 /opt/headscale/{data,run}` and `/opt/headscale/config/config.yaml`:
 
 ```yaml
 server_url: https://hs.example.com
 listen_addr: 0.0.0.0:8080
 metrics_listen_addr: 0.0.0.0:9090
 # Host Caddy -> 127.0.0.1:8080 arrives inside bridge container from Docker bridge gateway IP
-trusted_proxies: ["127.0.0.1/32", "172.28.0.0/24"]
+trusted_proxies: ["172.28.0.1/32"]
 noise: {private_key_path: /var/lib/headscale/noise_private.key}
 prefixes: {v4: 100.64.0.0/10, v6: fd7a:115c:a1e0::/48}
 database:
@@ -84,9 +84,13 @@ services:
     command: serve
     ports: ["3478:3478/udp", "127.0.0.1:8080:8080", "127.0.0.1:9090:9090"]
     volumes:
-      - ./config:/etc/headscale
+      - ./config:/etc/headscale:ro
       - ./data:/var/lib/headscale
       - ./run:/var/run/headscale
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    read_only: true
+    tmpfs: ["/tmp"]
     healthcheck:
       test: ["CMD", "headscale", "health"]
       interval: 30s
@@ -139,7 +143,7 @@ Validate and reload: `hs policy check -f /etc/headscale/acl.hujson && docker com
 
 ## Step 3. Endpoint (`admin-pc`)
 
-Install the Tailscale client (`stable`) — on Debian/Ubuntu: `curl -fsSL https://tailscale.com/install.sh -o install-tailscale.sh && sudo sh install-tailscale.sh` (see [Headscale.md](Headscale.md#4-access-node-enrollment--grants-policy) for explicit `pkgs.tailscale.com` apt repo setup). On `admin-pc`:
+Install the Tailscale client (`stable`) — on Debian/Ubuntu, add the explicit `pkgs.tailscale.com` apt repo (see [Headscale.md](Headscale.md#4-access-node-enrollment--grants-policy)). On `admin-pc`:
 
 ```bash
 sudo tailscale up --login-server=https://hs.example.com --hostname=admin-pc
@@ -167,7 +171,9 @@ sudo ethtool -K "$NETDEV" rx-udp-gro-forwarding on rx-gro-list off
 Mint a single-use key on the hub: `hs preauthkeys create --tags tag:router --expiration 1h`. On `office-gw`:
 
 ```bash
-sudo tailscale up --login-server=https://hs.example.com --hostname=office-gw --advertise-routes=10.42.0.0/24 --authkey=<PREAUTH_KEY>
+umask 077 && printf '%s' '<PREAUTH_KEY>' | sudo tee /run/tailscale-authkey >/dev/null
+sudo tailscale up --login-server=https://hs.example.com --hostname=office-gw --advertise-routes=10.42.0.0/24 --authkey=file:/run/tailscale-authkey
+sudo rm -f /run/tailscale-authkey
 ```
 
 Approve the route on the hub: `hs nodes list-routes`, then `hs nodes approve-routes --identifier <ID> --routes 10.42.0.0/24`. On Linux `admin-pc`, enable route acceptance: `sudo tailscale set --accept-routes=true`.

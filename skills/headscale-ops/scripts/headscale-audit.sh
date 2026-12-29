@@ -16,59 +16,144 @@ fail() { printf '[FAIL] %s\n' "$1"; FAILS=$((FAILS + 1)); }
 CFG="$HEADSCALE_DIR/config/config.yaml"
 ACL="$HEADSCALE_DIR/config/acl.hujson"
 DATA_DIR="$HEADSCALE_DIR/data"
+RUN_DIR="$HEADSCALE_DIR/run"
+HP_CFG="$HEADSCALE_DIR/headplane/config.yaml"
 
 if [ -f "$CFG" ]; then
-  if grep -q '198\.51\.100\.1' "$CFG"; then
-    fail "config.yaml contains demo IP 198.51.100.1"
+  if command -v python3 >/dev/null 2>&1; then
+    while IFS='|' read -r lvl msg; do
+      case "$lvl" in
+        PASS) pass "$msg" ;;
+        WARN) warn "$msg" ;;
+        FAIL) fail "$msg" ;;
+      esac
+    done < <(python3 - "$CFG" <<'PY'
+import pathlib, re, sys
+
+lines = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8").splitlines()
+uncommented = [re.sub(r"\s+#.*$", "", l) for l in lines if not l.lstrip().startswith("#")]
+text = "\n".join(uncommented)
+
+if "198.51.100.1" in text:
+    print("FAIL|config.yaml contains demo IP 198.51.100.1")
+else:
+    print("PASS|config.yaml has no demo IP 198.51.100.1")
+
+if re.search(r"(?m)^\s*verify_clients:\s*true\s*$", text):
+    print("PASS|derp.server.verify_clients is enabled")
+else:
+    print("FAIL|derp.server.verify_clients: true not found in config.yaml")
+
+m_tp = re.search(r"(?ms)^\s*trusted_proxies:\s*\n((?:\s*-\s*[^\n]+\n?)*)", text)
+if m_tp and m_tp.group(1).strip():
+    proxies = re.findall(r"-\s*([^\s#]+)", m_tp.group(1))
+    if any(re.search(r"/(?:[0-9]|1[0-6])$", p) for p in proxies):
+        print("WARN|trusted_proxies includes /16 or broader subnet; narrow to proxy /32 IP")
+    else:
+        print("PASS|trusted_proxies is configured")
+else:
+    print("WARN|trusted_proxies not found or empty in config.yaml")
+
+if re.search(r"(?ms)^\s*logtail:\s*\n\s*enabled:\s*false\b", text):
+    print("PASS|logtail.enabled is false")
+else:
+    print("WARN|logtail.enabled: false not confirmed")
+
+if re.search(r"(?ms)^\s*auto_update:\s*\n\s*enabled:\s*false\b", text):
+    print("PASS|auto_update.enabled is false")
+else:
+    print("WARN|auto_update.enabled: false not confirmed")
+PY
+)
   else
-    pass "config.yaml has no demo IP 198.51.100.1"
-  fi
-  if grep -q 'verify_clients:[[:space:]]*true' "$CFG"; then
-    pass "derp.server.verify_clients is enabled"
-  else
-    fail "derp.server.verify_clients: true not found in config.yaml"
-  fi
-  if grep -q 'trusted_proxies:' "$CFG"; then
-    pass "trusted_proxies is configured"
-  else
-    warn "trusted_proxies not found in config.yaml"
-  fi
-  if grep -q 'enabled:[[:space:]]*false' "$CFG"; then
-    pass "logtail/auto_update disabled flags present"
+    warn "python3 not available; skipping structural config.yaml checks"
   fi
 else
   fail "missing $CFG"
 fi
 
 if [ -f "$ACL" ]; then
-  if grep -Eq '"src"[[:space:]]*:[[:space:]]*\["\*"\]' "$ACL" && grep -Eq '"dst"[[:space:]]*:[[:space:]]*\["\*"\]' "$ACL"; then
-    fail "acl.hujson appears to allow * -> *"
-  else
-    pass "acl.hujson present without * -> * rule"
+  if command -v python3 >/dev/null 2>&1; then
+    while IFS='|' read -r lvl msg; do
+      case "$lvl" in
+        PASS) pass "$msg" ;;
+        WARN) warn "$msg" ;;
+        FAIL) fail "$msg" ;;
+      esac
+    done < <(python3 - "$ACL" <<'PY'
+import json, pathlib, re, sys
+
+raw = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
+cleaned = re.sub(r"^\s*//.*$", "", raw, flags=re.MULTILINE)
+cleaned = re.sub(r",(\s*[}\]])", r"\1", cleaned)
+try:
+    data = json.loads(cleaned)
+except Exception as exc:
+    print(f"FAIL|acl.hujson failed JSON parse: {exc}")
+    sys.exit(0)
+
+grants = data.get("grants", [])
+bad_star = False
+broad_member = False
+for g in grants:
+    src = set(g.get("src", []))
+    dst = set(g.get("dst", []))
+    ip = set(g.get("ip", []))
+    if "*" in src and "*" in dst:
+        bad_star = True
+    if ("autogroup:member" in src and "autogroup:member" in dst and "*" in ip) or "*" in dst:
+        broad_member = True
+
+if bad_star:
+    print("FAIL|acl.hujson contains * -> * grant")
+elif broad_member:
+    print("WARN|acl.hujson contains broad autogroup:member/* or wildcard dst grant")
+else:
+    print("PASS|acl.hujson parsed cleanly without * -> * rule")
+PY
+)
   fi
 else
   fail "missing $ACL"
 fi
 
-if [ -d "$DATA_DIR" ]; then
-  mode=$(stat -c '%a' "$DATA_DIR" 2>/dev/null || stat -f '%Lp' "$DATA_DIR" 2>/dev/null || echo "")
-  if [ "$mode" = "700" ]; then
-    pass "$DATA_DIR permissions are 700"
-  else
-    warn "$DATA_DIR permissions are '$mode' (expected 700)"
-  fi
-  for k in "$DATA_DIR/noise_private.key" "$DATA_DIR/derp_server_private.key"; do
-    if [ -f "$k" ]; then
-      kmode=$(stat -c '%a' "$k" 2>/dev/null || stat -f '%Lp' "$k" 2>/dev/null || echo "")
-      if [ "$kmode" = "600" ]; then
-        pass "$(basename "$k") permissions are 600"
-      else
-        fail "$(basename "$k") permissions are '$kmode' (expected 600)"
-      fi
+for dir_path in "$DATA_DIR" "$RUN_DIR"; do
+  if [ -d "$dir_path" ]; then
+    mode=$(stat -c '%a' "$dir_path" 2>/dev/null || stat -f '%Lp' "$dir_path" 2>/dev/null || echo "")
+    if [ "$mode" = "700" ]; then
+      pass "$dir_path permissions are 700"
+    else
+      warn "$dir_path permissions are '$mode' (expected 700)"
     fi
-  done
-else
-  warn "missing $DATA_DIR"
+  else
+    warn "missing $dir_path"
+  fi
+done
+
+for sec_file in \
+  "$DATA_DIR/noise_private.key" \
+  "$DATA_DIR/derp_server_private.key" \
+  "$HEADSCALE_DIR/config/oidc_secret" \
+  "$HP_CFG"; do
+  if [ -f "$sec_file" ]; then
+    kmode=$(stat -c '%a' "$sec_file" 2>/dev/null || stat -f '%Lp' "$sec_file" 2>/dev/null || echo "")
+    if [ "$kmode" = "600" ]; then
+      pass "$(basename "$sec_file") permissions are 600"
+    else
+      fail "$(basename "$sec_file") permissions are '$kmode' (expected 600)"
+    fi
+  fi
+done
+
+if [ -f "$HP_CFG" ]; then
+  if grep -q '<32-char-random-secret>' "$HP_CFG"; then
+    fail "headplane/config.yaml still contains placeholder cookie_secret"
+  else
+    pass "headplane/config.yaml cookie_secret is customized"
+  fi
+  if grep -Eq '^\s*enabled:\s*true' "$HP_CFG"; then
+    warn "check headplane/config.yaml integration.docker.enabled is false"
+  fi
 fi
 
 if command -v ss >/dev/null 2>&1; then
@@ -78,10 +163,11 @@ if command -v ss >/dev/null 2>&1; then
     warn "STUN 3478/udp is not listening locally"
   fi
   for port in 8080 9090 50443 3000 53; do
-    if ss -lntu 2>/dev/null | grep -Eq "(0\.0\.0\.0|\[::\]|\*):${port}[[:space:]]"; then
-      fail "internal port $port is bound to a wildcard address"
+    non_local=$(ss -lntuH 2>/dev/null | awk -v p=":$port" '$5 ~ p"$" {print $5}' | grep -Ev '^(127\.|\[::1\]|100\.(6[4-9]|[7-9][0-9]|1[0-1][0-9]|12[0-7])\.)' || true)
+    if [ -n "$non_local" ]; then
+      fail "internal port $port is bound to non-loopback/non-tailnet address: $non_local"
     else
-      pass "internal port $port is not bound to wildcard"
+      pass "internal port $port is not exposed on non-local interfaces"
     fi
   done
 else
